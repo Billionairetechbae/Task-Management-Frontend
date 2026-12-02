@@ -1220,6 +1220,7 @@ export interface ProjectFolderReview {
   companyId: string;
   projectId: string;
   folderId: string;
+  fileId: string | null;
   requesterId: string;
   requester: { id: string; name: string } | null;
   reviewerIds: string[];
@@ -4919,7 +4920,7 @@ async getHarmonyAiSummaryTeam(force?: boolean): Promise<HarmonyAiReportResponse>
     return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews`, { headers: this.getAuthHeaders() });
   }
 
-  async requestProjectFolderReview(projectId: string, folderId: string, data: { reviewerIds: string[]; message?: string }): Promise<{ status: string; data: { review: ProjectFolderReview } }> {
+  async requestProjectFolderReview(projectId: string, folderId: string, data: { reviewerIds: string[]; message?: string; fileId?: string }): Promise<{ status: string; data: { review: ProjectFolderReview } }> {
     return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews`, {
       method: "POST",
       headers: { ...this.getAuthHeaders(true), "Content-Type": "application/json" },

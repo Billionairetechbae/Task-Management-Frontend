@@ -126,6 +126,25 @@ describe.each([
     expect(screen.queryByRole("button", { name: /attach from dropbox/i })).not.toBeInTheDocument();
   });
 
+  it("waits to fetch Dropbox content until its source tab is active", async () => {
+    list([att("a1", "plan.pdf")]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderSection = (enabled: boolean) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ConnectedStorageAttachmentsSection targetType={targetType} targetId="t-1" canAttach={false} enabled={enabled} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(renderSection(false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((mocks.api as any)[listMethod]).not.toHaveBeenCalled();
+
+    rerender(renderSection(true));
+    expect(await screen.findByText("plan.pdf")).toBeInTheDocument();
+    expect((mocks.api as any)[listMethod]).toHaveBeenCalledWith("t-1");
+  });
+
   it("Attach from Dropbox: pick -> only ids go to the attach API -> list refreshes", async () => {
     list([]);
     mocks.api.attachConnectedStorageItem.mockResolvedValue({ status: "success", data: { created: true, attachment: att("a9", "picked.pdf") } });
@@ -187,7 +206,7 @@ describe.each([
 });
 
 describe("wiring contract", () => {
-  it("Task Details and Project Details mount the Dropbox section next to (not instead of) the existing file UI", async () => {
+  it("Task Details mounts Dropbox directly and Project Details hosts it in the source tabs", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const task = readFileSync(join(process.cwd(), "src/pages/TaskDetails.tsx"), "utf8");
@@ -197,6 +216,10 @@ describe("wiring contract", () => {
     const attachmentPicker = readFileSync(join(process.cwd(), "src/components/attachments/AttachmentSourcePicker.tsx"), "utf8");
     expect(attachmentPicker).toContain("Upload from computer");
     expect(attachmentPicker).toContain("Google Drive");
-    expect(project).toContain('<ConnectedStorageAttachmentsSection targetType="project"');
+    expect(project).toContain("<ProjectFileSourceTabs");
+    const projectSources = readFileSync(join(process.cwd(), "src/components/projects/ProjectFileSourceTabs.tsx"), "utf8");
+    expect(projectSources).toContain('targetType="project"');
+    expect(projectSources).toContain('title="Dropbox files"');
+    expect(projectSources).toContain('<GoogleDrivePage embedded compact');
   });
 });

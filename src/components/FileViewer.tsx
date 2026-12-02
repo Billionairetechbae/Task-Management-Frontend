@@ -1,7 +1,7 @@
 import OfficeDocumentPreview from "@/components/OfficeDocumentPreview";
 import { getOfficePreviewKind } from "@/lib/officePreview";
 import { useEffect, useState } from "react";
-import { X, Download, ExternalLink, Loader2, FileText } from "lucide-react";
+import { X, Download, ExternalLink, Loader2, FileText, MessageSquare, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getFileIcon } from "@/utils/fileIcons";
 
@@ -17,6 +17,8 @@ export interface FileViewerFile {
 interface FileViewerProps {
   file: FileViewerFile | null;
   onClose: () => void;
+  onRequestReview?: () => void;
+  onViewReviews?: () => void;
 }
 
 type ViewerKind =
@@ -43,7 +45,7 @@ const detectKind = (mime: string, name: string): ViewerKind => {
   return "unknown";
 };
 
-const FileViewer = ({ file, onClose }: FileViewerProps) => {
+const FileViewer = ({ file, onClose, onRequestReview, onViewReviews }: FileViewerProps) => {
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState(false);
   const [textError, setTextError] = useState<string | null>(null);
@@ -126,6 +128,16 @@ const FileViewer = ({ file, onClose }: FileViewerProps) => {
               <Download className="h-4 w-4" />
             </a>
           </Button>
+          {onViewReviews && (
+            <Button type="button" variant="ghost" size="icon" onClick={onViewReviews} title="View file reviews" aria-label="View file reviews">
+              <ClipboardCheck className="h-4 w-4" />
+            </Button>
+          )}
+          {onRequestReview && (
+            <Button type="button" variant="ghost" size="icon" onClick={onRequestReview} title="Request file review" aria-label="Request file review">
+              <MessageSquare className="h-4 w-4" />
+            </Button>
+          )}
           <Button variant="ghost" size="icon" onClick={onClose} title="Close">
             <X className="h-5 w-5" />
           </Button>
