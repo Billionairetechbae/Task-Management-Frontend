@@ -10,6 +10,12 @@ export function getNotificationLink(n: Notification): string {
   const d: any = n?.data || {};
 
   if (d.action === "review_task" && d.taskId) return `${taskWorkbenchPath(encodeURIComponent(d.taskId))}#task-review`;
+  if (d.action === "project_folder_review" && d.projectId && d.folderId) {
+    const params = new URLSearchParams();
+    if (d.companyId || n.companyId) params.set("workspace", String(d.companyId || n.companyId));
+    params.set("folder", String(d.folderId));
+    return `/projects/${encodeURIComponent(String(d.projectId))}?${params.toString()}`;
+  }
 
   // Direct identifiers in data payload
   if (d.subtaskId && d.parentTaskId && d.teamId) return teamSubtaskPath(d.teamId, d.parentTaskId, d.subtaskId);

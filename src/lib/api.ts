@@ -1206,6 +1206,39 @@ export interface ProjectFileListing {
   permissions: { canUpload: boolean; canManage: boolean };
 }
 
+export interface ProjectFolderReviewEvent {
+  action: "requested" | "comment" | "approved" | "changes_requested" | "resubmitted";
+  actorId: string;
+  actor: { id: string; name: string } | null;
+  comment: string | null;
+  fileId: string | null;
+  createdAt: string;
+}
+
+export interface ProjectFolderReview {
+  id: string;
+  companyId: string;
+  projectId: string;
+  folderId: string;
+  requesterId: string;
+  requester: { id: string; name: string } | null;
+  reviewerIds: string[];
+  reviewers: Array<{ id: string; name: string }>;
+  status: "pending_review" | "changes_requested" | "approved";
+  history: ProjectFolderReviewEvent[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectFolderReviewer {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  workspaceRole: string;
+  projectRole: string | null;
+}
+
 export interface ProjectInvite {
   id: string;
   email: string;
@@ -1372,6 +1405,7 @@ export interface Project {
   status: ProjectStatus;
   startDate?: string | null;
   endDate?: string | null;
+  dueDate?: string | null;
   settings?: Record<string, any> | null;
   companyId: string;
   teamId?: string | null;
@@ -4874,6 +4908,38 @@ async getHarmonyAiSummaryTeam(force?: boolean): Promise<HarmonyAiReportResponse>
     return this.request(`/projects/${encodeURIComponent(projectId)}/files${query}`, {
       method: "GET",
       headers: this.getAuthHeaders(),
+    });
+  }
+
+  async listProjectFolderReviewers(projectId: string): Promise<{ status: string; data: { reviewers: ProjectFolderReviewer[] } }> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/reviewers`, { headers: this.getAuthHeaders() });
+  }
+
+  async listProjectFolderReviews(projectId: string, folderId: string): Promise<{ status: string; data: { reviews: ProjectFolderReview[] } }> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews`, { headers: this.getAuthHeaders() });
+  }
+
+  async requestProjectFolderReview(projectId: string, folderId: string, data: { reviewerIds: string[]; message?: string }): Promise<{ status: string; data: { review: ProjectFolderReview } }> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews`, {
+      method: "POST",
+      headers: { ...this.getAuthHeaders(true), "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  }
+
+  async addProjectFolderReviewComment(projectId: string, folderId: string, reviewId: string, data: { content: string; fileId?: string }): Promise<{ status: string; data: { review: ProjectFolderReview } }> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews/${encodeURIComponent(reviewId)}/comments`, {
+      method: "POST",
+      headers: { ...this.getAuthHeaders(true), "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateProjectFolderReview(projectId: string, folderId: string, reviewId: string, data: { status: ProjectFolderReview["status"]; comment?: string }): Promise<{ status: string; data: { review: ProjectFolderReview } }> {
+    return this.request(`/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/reviews/${encodeURIComponent(reviewId)}`, {
+      method: "PATCH",
+      headers: { ...this.getAuthHeaders(true), "Content-Type": "application/json" },
+      body: JSON.stringify(data),
     });
   }
 
