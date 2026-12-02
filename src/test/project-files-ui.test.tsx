@@ -1,10 +1,16 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   listProjectFiles: vi.fn(),
+  listProjectFolderReviewers: vi.fn(),
+  listProjectFolderReviews: vi.fn(),
+  requestProjectFolderReview: vi.fn(),
+  addProjectFolderReviewComment: vi.fn(),
+  updateProjectFolderReview: vi.fn(),
+  createProjectTask: vi.fn(),
   createProjectFolder: vi.fn(),
   uploadProjectFiles: vi.fn(),
   updateProjectFolder: vi.fn(),
@@ -19,6 +25,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => ({
   api: {
     listProjectFiles: mocks.listProjectFiles,
+    listProjectFolderReviewers: mocks.listProjectFolderReviewers,
+    listProjectFolderReviews: mocks.listProjectFolderReviews,
+    requestProjectFolderReview: mocks.requestProjectFolderReview,
+    addProjectFolderReviewComment: mocks.addProjectFolderReviewComment,
+    updateProjectFolderReview: mocks.updateProjectFolderReview,
+    createProjectTask: mocks.createProjectTask,
     createProjectFolder: mocks.createProjectFolder,
     uploadProjectFiles: mocks.uploadProjectFiles,
     updateProjectFolder: mocks.updateProjectFolder,
@@ -34,6 +46,8 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }
 
 import ProjectFilesManager from "@/components/projects/ProjectFilesManager";
 import ProjectBadge from "@/components/projects/ProjectBadge";
+import TaskDescriptionText from "@/components/tasks/TaskDescriptionText";
+import { getNotificationLink } from "@/lib/notificationLink";
 
 const listing = {
   rootFolder: { id: "root", name: "Project Files" },
@@ -51,15 +65,17 @@ const listing = {
 describe("Project Files UI", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.listProjectFolderReviewers.mockResolvedValue({ data: { reviewers: [] } });
+    mocks.listProjectFolderReviews.mockResolvedValue({ data: { reviews: [] } });
     mocks.listProjectFiles.mockImplementation(async (_projectId: string, folderId?: string) => ({
       data: folderId
-        ? { ...listing, folder: { id: folderId, name: "Contracts", parentId: "root" }, breadcrumbs: listing.breadcrumbs.concat({ id: folderId, name: "Contracts" }), folders: [], files: [] }
+        ? { ...listing, folder: { id: folderId, name: "Contracts", parentId: "root" }, breadcrumbs: listing.breadcrumbs.concat({ id: folderId, name: "Contracts" }), folders: [], files: [{ ...listing.files[0], id: "file-2", folderId, fileName: "approved-design.pdf" }] }
         : listing,
     }));
   });
 
   it("uses the project-scoped file API and does not show mutations to read-only members", async () => {
-    render(<MemoryRouter><ProjectFilesManager projectId="project-1" /></MemoryRouter>);
+    render(<MemoryRouter><ProjectFilesManager projectId="project-1" workspaceId="workspace-9" /></MemoryRouter>);
     expect(await screen.findByText("brief.pdf")).toBeInTheDocument();
     expect(mocks.listProjectFiles).toHaveBeenCalledWith("project-1", undefined);
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
@@ -72,6 +88,78 @@ describe("Project Files UI", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Contracts" }));
     await waitFor(() => expect(mocks.listProjectFiles).toHaveBeenLastCalledWith("project-1", "folder-1"));
+  });
+
+  it("loads the folder from a direct link and preserves it in the route for refreshes", async () => {
+    function LocationProbe() {
+      const location = useLocation();
+      return <output aria-label="Current search">{location.search}</output>;
+    }
+
+    render(
+      <MemoryRouter initialEntries={["/projects/project-1?workspace=workspace-9&folder=folder-1"]}>
+        <ProjectFilesManager projectId="project-1" workspaceId="workspace-9" />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("approved-design.pdf")).toBeInTheDocument();
+    expect(mocks.listProjectFiles).toHaveBeenCalledWith("project-1", "folder-1");
+    expect(screen.getByLabelText("Current search")).toHaveTextContent("folder=folder-1");
+  });
+
+  it("copies a stable workspace/project/folder URL without exposing file storage URLs", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<MemoryRouter><ProjectFilesManager projectId="project-1" workspaceId="workspace-9" /></MemoryRouter>);
+
+    await screen.findByText("brief.pdf");
+    await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
+
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/projects\/project-1\?workspace=workspace-9&folder=root$/));
+    expect(writeText.mock.calls[0][0]).not.toContain("cloudinary");
+  });
+
+  it("requests a review from a selected eligible reviewer", async () => {
+    mocks.listProjectFolderReviewers.mockResolvedValue({
+      data: { reviewers: [{ userId: "reviewer-1", firstName: "Riley", lastName: "Reviewer", email: "riley@example.test", workspaceRole: "admin", projectRole: null }] },
+    });
+    mocks.requestProjectFolderReview.mockResolvedValue({ data: { review: {} } });
+    render(<MemoryRouter><ProjectFilesManager projectId="project-1" workspaceId="workspace-9" /></MemoryRouter>);
+
+    await screen.findByText("brief.pdf");
+    await userEvent.click(screen.getByRole("button", { name: "Request review" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Riley Reviewer/ }));
+    await userEvent.type(screen.getByPlaceholderText("Optional message for the reviewers"), "Please check the design.");
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    await waitFor(() => expect(mocks.requestProjectFolderReview).toHaveBeenCalledWith("project-1", "root", {
+      reviewerIds: ["reviewer-1"],
+      message: "Please check the design.",
+    }));
+  });
+
+  it("renders a project folder task path as a clickable internal link", () => {
+    render(<TaskDescriptionText description="Review this folder.\n\nFolder link: /projects/123e4567-e89b-12d3-a456-426614174000?workspace=123e4567-e89b-12d3-a456-426614174001&folder=123e4567-e89b-12d3-a456-426614174002" />);
+    expect(screen.getByRole("link", { name: "Open project folder" })).toHaveAttribute(
+      "href",
+      "/projects/123e4567-e89b-12d3-a456-426614174000?workspace=123e4567-e89b-12d3-a456-426614174001&folder=123e4567-e89b-12d3-a456-426614174002",
+    );
+  });
+
+  it("opens project review notifications at the exact workspace folder", () => {
+    expect(getNotificationLink({
+      id: "notification-1",
+      userId: "reviewer-1",
+      companyId: "workspace-9",
+      type: "project_folder_review_requested",
+      title: "Review requested",
+      message: "",
+      data: { action: "project_folder_review", projectId: "project-1", folderId: "folder-1" },
+      isRead: false,
+      createdAt: "",
+      updatedAt: "",
+    })).toBe("/projects/project-1?workspace=workspace-9&folder=folder-1");
   });
 
   it("renders a parent project badge as a separate project link", () => {

@@ -2,6 +2,7 @@ import { memberLabel } from "@/lib/memberIdentity";
 import { triggerBlobDownload } from "@/lib/api";
 import { classifyTaskLoadError } from "@/lib/taskLoadError";
 import { TaskLoadErrorPanel } from "@/components/tasks/TaskLoadErrorPanel";
+import TaskDescriptionText from "@/components/tasks/TaskDescriptionText";
 import { dependencyWarningMessage } from "@/lib/taskDependencies";
 // src/components/dashboard/TaskEditDrawer.tsx
 
@@ -692,7 +693,7 @@ export default function TaskEditDrawer({
 
                     <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
                       <h4 className="font-semibold">{task?.title}</h4>
-                      {task?.description && <p className="text-sm text-muted-foreground">{task.description}</p>}
+                      {task?.description && <TaskDescriptionText description={task.description} className="text-sm text-muted-foreground whitespace-pre-wrap" />}
                       <div className="flex gap-2 flex-wrap">
                         <Badge variant="outline">{task?.priority}</Badge>
                         <Badge variant="outline">{task?.category}</Badge>
