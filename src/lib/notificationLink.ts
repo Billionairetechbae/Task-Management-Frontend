@@ -14,6 +14,7 @@ export function getNotificationLink(n: Notification): string {
     const params = new URLSearchParams();
     if (d.companyId || n.companyId) params.set("workspace", String(d.companyId || n.companyId));
     params.set("folder", String(d.folderId));
+    if (d.fileId) params.set("file", String(d.fileId));
     return `/projects/${encodeURIComponent(String(d.projectId))}?${params.toString()}`;
   }
 
