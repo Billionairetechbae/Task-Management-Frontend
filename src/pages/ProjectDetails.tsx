@@ -96,6 +96,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronLeft,
+  Activity,
   LayoutList,
   Kanban,
   Lock,
@@ -137,6 +138,7 @@ export default function ProjectDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const workspaceFromRoute = new URLSearchParams(location.search).get("workspace");
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { workspaceRole, activeCompanyId, setActiveCompanyId, user: authUser } = useAuth();
@@ -163,6 +165,7 @@ export default function ProjectDetails() {
   const [checklists, setChecklists] = useState<ProjectChecklist[]>([]);
   const [projectActivity, setProjectActivity] = useState<OrganizationAuditEvent[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const [connectedStorageAttachments, setConnectedStorageAttachments] = useState<ConnectedStorageAttachment[] | undefined>(undefined);
   const [tasks, setTasks] = useState<any[]>([]);
   const [externalShareOpen, setExternalShareOpen] = useState(false);
@@ -408,13 +411,12 @@ export default function ProjectDetails() {
   }, []);
 
   useEffect(() => {
-    const workspaceFromRoute = new URLSearchParams(location.search).get("workspace");
     if (workspaceFromRoute && workspaceFromRoute !== activeCompanyId) setActiveCompanyId(workspaceFromRoute);
     setLoading(true);
     setTaskPage(1);
     refreshAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, workspaceRole, activeCompanyId, location.search]);
+  }, [id, workspaceRole, activeCompanyId, workspaceFromRoute]);
 
   const addMember = async () => {
     if (!id || !memberEmail.trim()) return;
@@ -747,9 +749,12 @@ export default function ProjectDetails() {
   // Dropbox remains an optional connected-storage reference; native project files are isolated in their own backend scope.
   const myProjectRole = members.find((member: any) => String((member as any).userId ?? (member as any).id) === String(authUser?.id))?.role as string | undefined;
   const canAttachProjectFiles = ["owner", "admin", "manager"].includes(String(workspaceRole)) || ["owner", "admin"].includes(String(myProjectRole));
+  const canManageProjectMembers = ["owner", "admin"].includes(String(myProjectRole))
+    || workspaceRole === "owner"
+    || canPerformRoleOperation("assign_workspace_members", workspaceRole);
   const projectFiles = (
     <div className="space-y-5">
-      <ProjectFilesManager projectId={project.id} />
+      <ProjectFilesManager projectId={project.id} workspaceId={project.companyId} canCreateReviewTask={canCreateProjectTask} onTaskCreated={() => void loadTasks()} />
       <ConnectedStorageAttachmentsSection targetType="project" targetId={project.id} canAttach={canAttachProjectFiles} initialAttachments={connectedStorageAttachments} title="Dropbox Connected Storage" />
     </div>
   );
@@ -1148,7 +1153,7 @@ export default function ProjectDetails() {
                       </div>
 
                       {taskStats.eligibleTotal > 0 ? (
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                           <div className="flex justify-between text-[0.5625rem] text-muted-foreground uppercase font-bold tracking-wider">
                             <span>Completion</span>
                             <span>
@@ -1157,7 +1162,6 @@ export default function ProjectDetails() {
                               )}
                               %
                             </span>
-                            {activityContent}
                           </div>
 
                           <Progress
@@ -1167,6 +1171,13 @@ export default function ProjectDetails() {
                         </div>
                       ) : <p className="text-[0.625rem] text-muted-foreground">No eligible tasks to calculate progress.</p>}
                       {project?.id && <ProjectTimeSummary projectId={project.id} />}
+                      <div className="border-t pt-2">
+                        <Button type="button" variant="ghost" size="sm" className="h-7 w-full justify-start px-1 text-xs" onClick={() => setActivityOpen((open) => !open)} aria-expanded={activityOpen}>
+                          <Activity className="mr-2 h-3.5 w-3.5" />Activity
+                          <ChevronDown className={cn("ml-auto h-3.5 w-3.5 transition-transform", activityOpen && "rotate-180")} />
+                        </Button>
+                        {activityOpen && <div className="mt-2">{activityContent}</div>}
+                      </div>
                     </div>
                   </CollapsiblePanel>
 
@@ -1243,13 +1254,11 @@ export default function ProjectDetails() {
 
                                 <div className="text-[0.5625rem] text-muted-foreground truncate">
                                   {m.role === "owner" ? (
-                                    <span className="font-semibold text-primary-text">Owner</span>
-                                  ) : (
+                                    <span className="font-semibold text-primary-text">Project owner</span>
+                                  ) : canManageProjectMembers ? (
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>
-                                        <button className="text-muted-foreground hover:text-foreground hover:underline cursor-pointer">
-                                          {m.role}
-                                        </button>
+                                        <button type="button" aria-label={`Change project role for ${m.firstName} ${m.lastName}`} className="text-muted-foreground hover:text-foreground hover:underline cursor-pointer">Project · {m.role}</button>
                                       </DropdownMenuTrigger>
                                       <DropdownMenuContent align="start" className="w-32">
                                         <DropdownMenuItem onClick={() => updateMemberRole(m.userId || m.id, "admin")} className={m.role === "admin" ? "bg-muted" : ""}>
@@ -1263,7 +1272,7 @@ export default function ProjectDetails() {
                                         </DropdownMenuItem>
                                       </DropdownMenuContent>
                                     </DropdownMenu>
-                                  )}
+                                  ) : <span className="capitalize">Project · {m.role}</span>}
                                 </div>
                               </div>
                             </div>
@@ -1882,22 +1891,31 @@ export default function ProjectDetails() {
                       <span className="ml-1">{format(new Date(projectDeadline), "MMM d, yyyy")}</span>
                     </div>
                   )}
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
                     <MiniStat label="Tasks" value={taskStats.total} color="text-primary-text" />
                     <MiniStat label="Done" value={taskStats.completed} color="text-success-text" />
                     <MiniStat label="Active" value={taskStats.inProgress} color="text-info-text" />
                     <MiniStat label="Pending" value={taskStats.pending} color="text-warning-text" />
+                    <MiniStat label="In Review" value={taskStats.inReview} color="text-info-text" />
+                    <MiniStat label="Overdue" value={taskStats.overdue} color="text-destructive-text" />
                   </div>
-                  {taskStats.total > 0 && (
-                    <div className="space-y-1">
+                  {taskStats.eligibleTotal > 0 ? (
+                    <div className="min-w-0 space-y-1">
                       <div className="flex justify-between text-[0.625rem] text-muted-foreground uppercase font-bold tracking-wider">
                         <span>Completion</span>
-                        <span>{Math.round((taskStats.completed / taskStats.total) * 100)}%</span>
+                        <span>{Math.round((taskStats.completed / taskStats.eligibleTotal) * 100)}%</span>
                       </div>
-                      <Progress value={(taskStats.completed / taskStats.total) * 100} className="h-1.5" />
+                      <Progress value={(taskStats.completed / taskStats.eligibleTotal) * 100} className="h-2" />
                     </div>
-                  )}
-                  {activityContent}
+                  ) : <p className="text-[0.625rem] text-muted-foreground">No eligible tasks to calculate progress.</p>}
+                  {project?.id && <ProjectTimeSummary projectId={project.id} />}
+                  <div className="border-t pt-2">
+                    <Button type="button" variant="ghost" size="sm" className="h-8 w-full justify-start px-1 text-xs" onClick={() => setActivityOpen((open) => !open)} aria-expanded={activityOpen}>
+                      <Activity className="mr-2 h-3.5 w-3.5" />Activity
+                      <ChevronDown className={cn("ml-auto h-3.5 w-3.5 transition-transform", activityOpen && "rotate-180")} />
+                    </Button>
+                    {activityOpen && <div className="mt-2">{activityContent}</div>}
+                  </div>
                 </div>
               </CollapsiblePanel>
 
@@ -2052,9 +2070,18 @@ export default function ProjectDetails() {
                           <div className="min-w-0">
                             <p className="text-xs font-medium truncate">{m.firstName} {m.lastName}</p>
                             {m.role === "owner" ? (
-                              <p className="text-[0.625rem] font-semibold text-primary-text truncate">Owner</p>
+                              <p className="text-[0.625rem] font-semibold text-primary-text truncate">Project owner</p>
                             ) : (
-                              <p className="text-[0.625rem] text-muted-foreground truncate capitalize">{m.role}</p>
+                              canManageProjectMembers ? <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button type="button" aria-label={`Change project role for ${m.firstName} ${m.lastName}`} className="text-[0.625rem] text-muted-foreground truncate capitalize hover:text-foreground hover:underline">Project · {m.role}</button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-32">
+                                  <DropdownMenuItem onClick={() => updateMemberRole(m.userId || m.id, "admin")} className={m.role === "admin" ? "bg-muted" : ""}>Admin</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => updateMemberRole(m.userId || m.id, "member")} className={m.role === "member" ? "bg-muted" : ""}>Member</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => updateMemberRole(m.userId || m.id, "viewer")} className={m.role === "viewer" ? "bg-muted" : ""}>Viewer</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu> : <p className="text-[0.625rem] text-muted-foreground truncate capitalize">Project · {m.role}</p>
                             )}
                           </div>
                         </div>

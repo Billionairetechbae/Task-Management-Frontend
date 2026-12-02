@@ -3,6 +3,7 @@ import { canSendTaskComment, shouldSendTypingStart, validateCommentFiles } from 
 import { usePreviewBlobUrl } from "@/hooks/usePreviewBlobUrl";
 import { classifyTaskLoadError } from "@/lib/taskLoadError";
 import { TaskLoadErrorPanel } from "@/components/tasks/TaskLoadErrorPanel";
+import TaskDescriptionText from "@/components/tasks/TaskDescriptionText";
 import { triggerBlobDownload } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import ClientViewShareButton from "@/components/ClientViewShareButton";
@@ -1762,12 +1763,13 @@ const TaskDetails = () => {
               {task.description ? (
                 <>
                   <div className="relative">
-                    <p className={cn(
-                      "text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed",
-                      !showFullDescription && "line-clamp-3"
-                    )}>
-                      {task.description}
-                    </p>
+                    <TaskDescriptionText
+                      description={task.description}
+                      className={cn(
+                        "text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed",
+                        !showFullDescription && "line-clamp-3"
+                      )}
+                    />
                     {task.description.length > 100 && (
                       <button
                         onClick={() => setShowFullDescription(!showFullDescription)}
