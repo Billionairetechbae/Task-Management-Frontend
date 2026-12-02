@@ -42,7 +42,7 @@ const getFileUrl = (file: any) => {
 
 const isFolder = (file: { mimeType?: string }) => file.mimeType === "application/vnd.google-apps.folder";
 
-export default function GoogleDrivePage({ embedded = false }: { embedded?: boolean }) {
+export default function GoogleDrivePage({ embedded = false, compact = false }: { embedded?: boolean; compact?: boolean }) {
   const { toast } = useToast();
   const google = useGoogleIntegration();
   const connected = Boolean(google.isConnected);
@@ -135,8 +135,8 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
   if (!canBrowseDrive && !google.statusLoading) {
     return (
       <Shell>
-        <div className="max-w-3xl mx-auto py-12">
-          <Card className="border border-border p-8 text-center">
+        <div className={`mx-auto max-w-3xl ${compact ? "py-4" : "py-12"}`}>
+          <Card className={`border border-border text-center ${compact ? "p-5" : "p-8"}`}>
             <HardDrive className="mx-auto h-12 w-12 text-primary-text mb-4" />
             <h1 className="text-2xl font-semibold mb-2">Connect Google Drive</h1>
             <p className="text-sm text-muted-foreground mb-6">
@@ -151,7 +151,16 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
 
   return (
     <Shell>
-      <div className="w-full space-y-6 animate-fade-in">
+      <div className={`w-full min-w-0 animate-fade-in ${compact ? "space-y-3" : "space-y-6"}`}>
+        {compact ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div className="flex items-center gap-2 text-sm font-semibold"><HardDrive className="h-4 w-4 text-primary-text" />Google Drive</div>
+            <div className="flex gap-2">
+              <Button size="sm" variant={view === "my-drive" ? "default" : "outline"} onClick={handleBrowseMyDrive}>My Drive</Button>
+              <Button size="sm" variant={view === "shared" ? "default" : "outline"} onClick={handleBrowseShared}>Shared with Me</Button>
+            </div>
+          </div>
+        ) : (
         <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-fuchsia-500/5 to-transparent p-5 sm:p-7">
           <div className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
           <div className="absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-fuchsia-500/10 blur-3xl" />
@@ -176,10 +185,11 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
             </div>
           </div>
         </div>
+        )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
-          <div className="lg:col-span-4 xl:col-span-3">
-            <Card className="p-4 border border-border h-full">
+        <div className={`grid grid-cols-1 gap-4 ${compact ? "" : "lg:grid-cols-12 lg:gap-6"}`}>
+          <div className={compact ? "min-w-0" : "lg:col-span-4 xl:col-span-3"}>
+            <Card className={`border border-border h-full ${compact ? "p-3" : "p-4"}`}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold flex items-center gap-2">
                   <FolderIcon className="h-4 w-4 text-primary-text" /> Folder
@@ -223,7 +233,7 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
                   No folders found
                 </div>
               ) : (
-                <ul className="space-y-1.5 max-h-[55vh] overflow-auto pr-1">
+                <ul className="space-y-1.5 max-h-[35vh] overflow-auto pr-1">
                   {folderItems.map((folder) => (
                     <li key={folder.id}>
                       <button
@@ -242,8 +252,8 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
             </Card>
           </div>
 
-          <div className="lg:col-span-8 xl:col-span-9">
-            <Card className="p-4 sm:p-5 border border-border">
+          <div className={compact ? "min-w-0" : "lg:col-span-8 xl:col-span-9"}>
+            <Card className={`border border-border ${compact ? "p-3" : "p-4 sm:p-5"}`}>
               <div className="flex flex-col gap-3 mb-4">
                 <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
                   <div className="min-w-0 flex-1">
@@ -320,7 +330,7 @@ export default function GoogleDrivePage({ embedded = false }: { embedded?: boole
                   <p>{searchQuery ? "No files match your search" : "This folder is empty"}</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                <div className={`grid gap-3 ${compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5"}`}>
                   {displayedFiles.map((file) => {
                     const Icon = getFileIcon(file.mimeType || "", file.name);
                     const isImage = (file.mimeType || "").startsWith("image/");

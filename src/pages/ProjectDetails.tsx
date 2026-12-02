@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ConnectedStorageAttachmentsSection } from "@/components/connectedStorage/ConnectedStorageAttachmentsSection";
 import type { ConnectedStorageAttachment } from "@/lib/api";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import ClientViewShareButton from "@/components/ClientViewShareButton";
@@ -59,7 +58,7 @@ import CreateProjectTaskDialog from "@/components/projects/CreateProjectTaskDial
 import CustomFieldValueDisplay from "@/components/customFields/CustomFieldValueDisplay";
 import ProjectTimeSummary from "@/components/time/ProjectTimeSummary";
 import CreateChecklistDialog from "@/components/projects/CreateChecklistDialog";
-import ProjectFilesManager from "@/components/projects/ProjectFilesManager";
+import ProjectFileSourceTabs from "@/components/projects/ProjectFileSourceTabs";
 import KanbanBoard from "@/components/projects/KanbanBoard";
 import TaskEditDrawer from "@/components/dashboard/TaskEditDrawer";
 import {
@@ -753,10 +752,14 @@ export default function ProjectDetails() {
     || workspaceRole === "owner"
     || canPerformRoleOperation("assign_workspace_members", workspaceRole);
   const projectFiles = (
-    <div className="space-y-5">
-      <ProjectFilesManager projectId={project.id} workspaceId={project.companyId} canCreateReviewTask={canCreateProjectTask} onTaskCreated={() => void loadTasks()} />
-      <ConnectedStorageAttachmentsSection targetType="project" targetId={project.id} canAttach={canAttachProjectFiles} initialAttachments={connectedStorageAttachments} title="Dropbox Connected Storage" />
-    </div>
+    <ProjectFileSourceTabs
+      projectId={project.id}
+      workspaceId={project.companyId}
+      canCreateReviewTask={canCreateProjectTask}
+      onTaskCreated={() => void loadTasks()}
+      canAttachDropbox={canAttachProjectFiles}
+      initialDropboxAttachments={connectedStorageAttachments}
+    />
   );
 
   const totalTaskPages = Math.ceil(filteredTasks.length / tasksPerPage);

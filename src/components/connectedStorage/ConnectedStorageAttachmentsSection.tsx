@@ -31,9 +31,11 @@ export interface ConnectedStorageAttachmentsSectionProps {
   /** Attachments already delivered with the Project / Task detail payload (avoids an extra request). */
   initialAttachments?: ConnectedStorageAttachment[];
   title?: string;
+  enabled?: boolean;
+  showEmptyState?: boolean;
 }
 
-export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAttach, initialAttachments, title = "Dropbox files" }: ConnectedStorageAttachmentsSectionProps) {
+export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAttach, initialAttachments, title = "Dropbox files", enabled = true, showEmptyState = false }: ConnectedStorageAttachmentsSectionProps) {
   const { workspaceRole } = useAuth();
   const queryClient = useQueryClient();
   const internal = INTERNAL_ROLES.includes(String(workspaceRole));
@@ -45,7 +47,7 @@ export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAt
       const res = targetType === "project" ? await api.listProjectConnectedStorageAttachments(targetId) : await api.listTaskConnectedStorageAttachments(targetId);
       return res.data.attachments;
     },
-    enabled: internal && !!targetId,
+    enabled: internal && enabled && !!targetId,
     initialData: initialAttachments,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
@@ -67,7 +69,7 @@ export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAt
 
   if (!internal) return null;
   const attachments = query.data ?? [];
-  if (!attachments.length && !canAttach) return null;
+  if (!attachments.length && !canAttach && !showEmptyState) return null;
 
   return (
     <section className="space-y-2" aria-label={title} data-testid="connected-storage-section">
@@ -75,7 +77,10 @@ export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAt
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}{attachments.length ? ` (${attachments.length})` : ""}</h4>
         {canAttach && <ConnectedStoragePickerButton targetType={targetType} targetId={targetId} onSelect={attach} label="Attach from Dropbox" />}
       </div>
-      <ConnectedStorageAttachmentList attachments={attachments} onChanged={refresh} />
+      {attachments.length ? <ConnectedStorageAttachmentList attachments={attachments} onChanged={refresh} />
+        : query.isLoading ? <p className="text-sm text-muted-foreground">Loading Dropbox files…</p>
+          : query.error ? <p role="alert" className="text-sm text-destructive-text">Dropbox files could not be loaded. Try switching tabs or refreshing.</p>
+            : <p role="status" className="text-sm text-muted-foreground">No Dropbox files are attached to this project. If Dropbox is not connected, ask a workspace owner to connect it in Settings.</p>}
     </section>
   );
 }
