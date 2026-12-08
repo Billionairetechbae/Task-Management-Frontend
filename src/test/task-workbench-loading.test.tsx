@@ -110,6 +110,14 @@ describe("Task Workbench /task-details/:id", () => {
     expect(apiMock.addTaskParticipant).toHaveBeenCalledWith("t1", "internal-user-id", "commenter");
   });
 
+  it("keeps the open task in the Workbench list while a workspace list refresh temporarily returns zero", async () => {
+    apiMock.getTaskById.mockResolvedValue({ status: "success", data: { task, access: { canView: true, canEdit: true, readOnly: false } } });
+    apiMock.getAllTasksCrossWorkspace.mockResolvedValue({ data: { tasks: [] }, pagination: {} });
+    open();
+    expect((await screen.findAllByText("Quarterly report")).length).toBeGreaterThan(0);
+    expect(apiMock.getAllTasksCrossWorkspace).toHaveBeenCalledWith(expect.objectContaining({ scope: "workspace", companyId: "w1" }));
+  });
+
   it("a server failure shows a specific error with a Try again that recovers (no generic 'Something went wrong')", async () => {
     const user = userEvent.setup();
     apiMock.getTaskById.mockRejectedValueOnce(new FakeApiError(500, "TASK_LOAD_FAILED")).mockResolvedValueOnce({ status: "success", data: { task, access: { canView: true, canEdit: true, readOnly: false } } });

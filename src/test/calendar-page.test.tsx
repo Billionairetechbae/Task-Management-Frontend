@@ -37,10 +37,10 @@ import CalendarPage from "../pages/Calendar";
 const STATUSES = ["pending", "in_progress", "in_review", "completed", "delayed", "cancelled"] as const;
 const LABEL: Record<string, string> = { pending: "Pending", in_progress: "In Progress", in_review: "In Review", completed: "Completed", delayed: "Delayed", cancelled: "Cancelled" };
 
-// Mid-month, mid-day => always inside the current month view, never overdue-edge flaky.
-const day = (offset = 0) => { const d = new Date(); d.setDate(15 + offset); d.setHours(12, 0, 0, 0); return d.toISOString(); };
+// Mid-day of the current date => inside month, week and day views.
+const day = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(12, 0, 0, 0); return d.toISOString(); };
 const ev = (id: string, status: string, over: any = {}) => ({
-  id, taskId: id, title: `Task ${id}`, start: day(), end: day(), status, priority: "medium",
+  id, taskId: id, title: `Task ${id}`, start: day(), end: new Date(new Date(day()).getTime() + 30 * 60 * 1000).toISOString(), status, priority: "medium",
   creator: null, project: null, assignees: [], task: { id, deadline: day(), status, teamId: null, parentTaskId: null }, ...over,
 });
 
