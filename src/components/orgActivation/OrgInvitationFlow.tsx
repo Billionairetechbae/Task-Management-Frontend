@@ -39,7 +39,7 @@ const codeOf = (error: unknown) => ((error as ApiError)?.body?.code as string | 
 export const OrgInvitationFlow = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, refreshUser, setActiveCompanyId, logout } = useAuth();
+  const { user, refreshWorkspaces, setActiveCompanyId, logout } = useAuth();
   const tokenRef = useRef<string>("");
   if (tokenRef.current === "" && typeof window !== "undefined") tokenRef.current = takeInvitationToken();
   const [phase, setPhase] = useState<Phase>(tokenRef.current ? "loading" : "invalid");
@@ -68,7 +68,7 @@ export const OrgInvitationFlow = () => {
     clearPendingInvitation();
     tokenRef.current = "";
     setForm({ firstName: "", lastName: "", password: "", confirm: "" });
-    await refreshUser();
+    await refreshWorkspaces(companyId);
     setActiveCompanyId(companyId);
     try { localStorage.setItem("activeCompanyId", companyId); } catch { /* ignore */ }
     setPhase("done");

@@ -67,7 +67,7 @@ interface AuthContextType {
   loginWithGoogleToken: (token: string) => Promise<{ isAdmin: boolean }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
-  refreshWorkspaces: () => Promise<Workspace[]>;
+  refreshWorkspaces: (preferredCompanyId?: string) => Promise<Workspace[]>;
   setUser: (user: User | null) => void;
   activeCompanyId: string | null;
   activeWorkspace: Workspace | null;
@@ -136,7 +136,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem(WS_STORAGE_KEY);
   };
 
-  const initializeWorkspaceState = (nextUser: User | null, nextWorkspaces: Workspace[] = []) => {
+  const initializeWorkspaceState = (nextUser: User | null, nextWorkspaces: Workspace[] = [], preferredCompanyId?: string) => {
     if (!nextUser) {
       clearAllAuthState();
       return;
@@ -148,7 +148,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const validIds = nextWorkspaces.map((w) => w.id);
     const resolved = nextWorkspaces.length === 0
       ? null
-      : stored && validIds.includes(stored)
+      : preferredCompanyId && validIds.includes(preferredCompanyId)
+        ? preferredCompanyId
+        : stored && validIds.includes(stored)
         ? stored
         : nextWorkspaces[0]?.id || null;
 
@@ -218,12 +220,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const refreshWorkspaces = async (): Promise<Workspace[]> => {
+  const refreshWorkspaces = async (preferredCompanyId?: string): Promise<Workspace[]> => {
     const response = await api.getMyWorkspaces();
     const payload = (response as any)?.data ?? {};
     const next = mapWorkspaces(payload.workspaces ?? (response as any)?.workspaces ?? []);
     saveCachedWorkspaces(next);
-    initializeWorkspaceState(user, next);
+    initializeWorkspaceState(user, next, preferredCompanyId);
     return next;
   };
 

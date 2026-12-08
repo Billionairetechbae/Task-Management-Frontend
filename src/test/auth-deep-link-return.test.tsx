@@ -73,6 +73,30 @@ describe("safe protected-route return paths", () => {
     expect(await screen.findByText(label)).toBeInTheDocument();
   });
 
+  it("uses the active workspace membership role instead of the global profile role", () => {
+    authState = { ...authenticated(), user: { id: "user-1", role: "executive" }, workspaceRole: "member", suspendedWorkspace: null };
+    render(
+      <MemoryRouter initialEntries={["/task-details/11111111-1111-4111-8111-111111111111"]}>
+        <Routes>
+          <Route path="/task-details/:id" element={<ProtectedRoute allowedRoles={["team_member"]}><div>Member task destination</div></ProtectedRoute>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Member task destination")).toBeInTheDocument();
+  });
+
+  it("waits for workspace role resolution before applying allowed-role guards", () => {
+    authState = { ...authenticated(), workspaceRole: null, suspendedWorkspace: null };
+    render(
+      <MemoryRouter initialEntries={["/task-details/11111111-1111-4111-8111-111111111111"]}>
+        <Routes>
+          <Route path="/task-details/:id" element={<ProtectedRoute allowedRoles={["team_member"]}><div>Member task destination</div></ProtectedRoute>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Loading workspace permissions...")).toBeInTheDocument();
+  });
+
   it("lets an authenticated user open a protected deep link directly", () => {
     authState = authenticated();
     protectedRender("/task-details/11111111-1111-4111-8111-111111111111");

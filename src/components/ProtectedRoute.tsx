@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
-  const { user, loading, suspendedWorkspace } = useAuth();
+  const { user, workspaceRole, loading, suspendedWorkspace } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -37,7 +37,20 @@ export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) 
   // A suspended workspace replaces every workspace page with the recovery screen (support, switch workspace, sign out).
   if (suspendedWorkspace) return <WorkspaceSuspended />;
 
-  if (allowedRoles && !allowedRoles.includes(user.role as any)) {
+  if (allowedRoles && workspaceRole === null) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading workspace permissions...</p>
+      </div>
+    );
+  }
+
+  const effectiveWorkspaceRole = workspaceRole === "member" ? "team_member" : workspaceRole;
+  const effectiveRole = effectiveWorkspaceRole === "owner" || effectiveWorkspaceRole === "admin"
+    ? "manager"
+    : effectiveWorkspaceRole;
+
+  if (allowedRoles && effectiveRole && !allowedRoles.includes(effectiveRole as any)) {
     return <Navigate to="/unauthorized" replace />;
   }
 
