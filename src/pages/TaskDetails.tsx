@@ -464,6 +464,8 @@ const TaskDetails = () => {
       }),
     enabled: Boolean(activeCompanyId),
     retry: 1,
+    retryDelay: 500,
+    refetchOnMount: "always",
   });
   const listTasks: Task[] = (listQuery.data?.data?.tasks || []) as any;
   const sortedListTasks = useMemo(() => {
@@ -1401,7 +1403,7 @@ const TaskDetails = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
-        {listQuery.isLoading ? (
+        {listQuery.isLoading || (listQuery.isFetching && !listQuery.data) ? (
           [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)
         ) : sortedListTasks.length === 0 ? (
           <div className="p-6 text-center text-sm text-muted-foreground">No tasks found.</div>

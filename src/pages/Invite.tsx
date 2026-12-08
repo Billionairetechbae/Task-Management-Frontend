@@ -24,6 +24,7 @@ const Invite = () => {
   const hasAutoAcceptedRef = useRef(false);
   useEffect(() => {
     if (!token) return;
+    sessionStorage.setItem("pending_workspace_invite", token);
     api.inspectWorkspaceInvite(token).then((res: any) => setInviteInfo(res?.data?.invite || null)).catch(() => setInspectFailed(true));
   }, [token]);
 
