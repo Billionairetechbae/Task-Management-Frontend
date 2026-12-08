@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 
 const Invite = () => {
-  const { user, refreshUser, setActiveCompanyId, workspaces } = useAuth();
+  const { user, refreshUser, refreshWorkspaces, setActiveCompanyId, workspaces, workspaceRole } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const params = useParams();
@@ -28,20 +28,18 @@ const Invite = () => {
   }, [token]);
 
   const resolveDashboardRoute = () => {
-    if (!user) return "/dashboard";
-    return user.role === "executive"
-      ? "/dashboard-executive"
-      : user.role === "manager"
-      ? "/dashboard-manager"
-      : user.role === "team_member"
-      ? "/dashboard-team_member"
-      : "/dashboard-admin";
+    void workspaceRole;
+    return "/dashboard";
   };
 
   const completeWorkspaceJoin = async (companyId?: string) => {
-    await refreshUser();
     const fallbackWorkspaceId = workspaces?.[0]?.id;
     const nextCompanyId = companyId || fallbackWorkspaceId || localStorage.getItem("activeCompanyId");
+    if (nextCompanyId) {
+      await refreshWorkspaces(nextCompanyId);
+    } else {
+      await refreshUser();
+    }
     if (nextCompanyId) {
       setActiveCompanyId(nextCompanyId);
       localStorage.setItem("activeCompanyId", nextCompanyId);
@@ -67,6 +65,7 @@ const Invite = () => {
     setFormLoading(true);
     try {
       await api.signupWithInvite({ token: token as string, ...form });
+      sessionStorage.setItem("pending_workspace_invite", token as string);
       setSignupComplete(true);
     } catch (err: any) {
       toast({ title: "Signup failed", description: err?.message || "Try again", variant: "destructive" as any });
