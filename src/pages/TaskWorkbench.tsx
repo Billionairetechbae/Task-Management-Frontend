@@ -27,13 +27,16 @@ const TaskWorkbench = () => {
     // authenticated user and active workspace context. The detail endpoint
     // remains the authorization authority after navigation.
     queryKey: ["task-workbench-entry", user?.id, activeCompanyId, workspaceRole],
-    queryFn: () => api.getAllTasksCrossWorkspace({ scope: "assigned_all", page: 1, limit: 50 }),
+    queryFn: () => api.getAllTasksCrossWorkspace({ scope: "assigned_workspace", page: 1, limit: 50 }),
     enabled: Boolean(user),
     // Dashboard → Workbench can navigate from an already authorized task
     // population. The detail request below still performs the final access
     // check, so a cached ID can never grant access by itself.
     initialData: cachedFirstTask ? { status: "success", data: { tasks: [cachedFirstTask] } } : undefined,
-    staleTime: 30_000,
+    staleTime: 0,
+    retry: 1,
+    retryDelay: 500,
+    refetchOnMount: "always",
   });
 
   useEffect(() => {
