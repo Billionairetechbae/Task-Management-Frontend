@@ -30,6 +30,8 @@ interface Props {
     currentDate: Date;
     events: SharedCalendarEvent[];
     loading?: boolean;
+    onNavigate?: (date: Date) => void;
+    onView?: (view: "day") => void;
     onSelectEvent?: (event: SharedCalendarEvent, anchor: AnchorRect) => void;
     onSelectSlot?: (slot: CalendarSlot) => void;
 }
@@ -38,6 +40,8 @@ export default function DayView({
     currentDate,
     events,
     loading = false,
+    onNavigate,
+    onView,
     onSelectEvent,
     onSelectSlot,
 }: Props) {
@@ -59,6 +63,8 @@ export default function DayView({
                 date={currentDate}
                 defaultView="day"
                 toolbar={false}
+                onNavigate={onNavigate}
+                onView={onView}
                 selectable
                 popup
                 step={30}

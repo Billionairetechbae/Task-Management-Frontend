@@ -462,10 +462,15 @@ const TaskDetails = () => {
         companyId: activeCompanyId || undefined,
         scope: listScope,
       }),
+    enabled: Boolean(activeCompanyId),
+    retry: 1,
   });
   const listTasks: Task[] = (listQuery.data?.data?.tasks || []) as any;
   const sortedListTasks = useMemo(() => {
     const arr = [...listTasks];
+    if (task?.id && !arr.some((item: any) => item.id === task.id)) {
+      arr.unshift(task);
+    }
     if (listSort === "due") arr.sort((a: any, b: any) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
     else if (listSort === "created") arr.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     else if (listSort === "priority") {

@@ -64,6 +64,7 @@ export default function CalendarPage() {
     const [selected, setSelected] = useState<{ event: CalendarEvent; anchor: AnchorRect } | null>(null);
     const [slot, setSlot] = useState<CalendarSlot | null>(null);
     const [initialDeadline, setInitialDeadline] = useState<string | undefined>(undefined);
+    const [calendarTimedOut, setCalendarTimedOut] = useState(false);
 
     const [filters, setFilters] = useState<
         Required<Pick<SharedCalendarFilters, "scope" | "priority" | "status" | "projectId" | "teamId" | "workspaceId">>
@@ -101,7 +102,7 @@ export default function CalendarPage() {
     // The calendar is personal and cross-workspace, so the globally active workspace is deliberately NOT part
     // of the key: switching workspace neither refetches nor re-labels it.  The Workspace *filter* is.
     // staleTime 0 => cached data renders instantly but is always revalidated on mount/focus.
-    const { data: calendarData, isFetching, isError } = useQuery({
+    const { data: calendarData, isFetching, isError, refetch: refetchCalendar } = useQuery({
         queryKey: [
             CALENDAR_QUERY_KEY,
             range.start.toISOString(),
@@ -122,9 +123,21 @@ export default function CalendarPage() {
             return { events: response.events || [], workspaces: response.workspaces || [] };
         },
         staleTime: 0,
+        retry: 1,
+        retryDelay: 750,
+        refetchOnMount: "always",
     });
     const rawEvents = calendarData?.events ?? NO_EVENTS;
-    const loading = isFetching && !calendarData;
+    const loading = isFetching && !calendarData && !calendarTimedOut;
+
+    useEffect(() => {
+        if (!loading) {
+            setCalendarTimedOut(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setCalendarTimedOut(true), 15_000);
+        return () => window.clearTimeout(timer);
+    }, [loading, range.start.toISOString(), range.end.toISOString()]);
 
     // The server returns every workspace the user belongs to regardless of the filter; remember the last list
     // so the Workspace dropdown does not blink empty while a new filter loads.
@@ -319,8 +332,17 @@ export default function CalendarPage() {
                             className="w-full rounded-lg border border-gray-300/60 bg-white py-2 pl-9 pr-3 text-sm text-gray-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                         />
                     </label>
-                    {isError && (
-                        <p role="alert" className="mt-2 text-sm text-red-600">Could not load calendar tasks. Please try again.</p>
+                    {(isError || calendarTimedOut) && (
+                        <div role="alert" className="mt-2 flex items-center gap-3 text-sm text-red-600">
+                            <span>Could not load calendar tasks.</span>
+                            <button
+                                type="button"
+                                className="rounded-md border border-red-200 px-2.5 py-1 text-red-700 hover:bg-red-50"
+                                onClick={() => { setCalendarTimedOut(false); void refetchCalendar(); }}
+                            >
+                                Try again
+                            </button>
+                        </div>
                     )}
                 </div>
 
@@ -354,6 +376,8 @@ export default function CalendarPage() {
                             <WeekView
                                 currentDate={currentDate}
                                 events={events}
+                                onNavigate={setCurrentDate}
+                                onView={() => setView("week")}
                                 loading={loading}
                                 onSelectEvent={handleEventClick}
                                 onSelectSlot={handleSlotClick}
@@ -364,6 +388,8 @@ export default function CalendarPage() {
                             <DayView
                                 currentDate={currentDate}
                                 events={events}
+                                onNavigate={setCurrentDate}
+                                onView={() => setView("day")}
                                 loading={loading}
                                 onSelectEvent={handleEventClick}
                                 onSelectSlot={handleSlotClick}
