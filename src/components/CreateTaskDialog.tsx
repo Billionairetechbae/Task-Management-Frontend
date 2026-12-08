@@ -89,7 +89,9 @@ const CreateTaskDialog = ({ open, onOpenChange, onSuccess, projectId, initialDea
   }, [open]);
 
   useEffect(() => {
-    if (open && (canAssignOthers || !!user?.id)) fetchMembers();
+    // A member without assignment permission can only assign themselves; do
+    // not fetch the workspace directory merely to render that action.
+    if (open && canAssignOthers) fetchMembers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, canAssignOthers]);
 
