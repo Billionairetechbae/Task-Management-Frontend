@@ -16,8 +16,8 @@ type PreviewState =
 const MESSAGES: Record<string, { title: string; body: string; canOpen: boolean }> = {
   preview_not_supported: { title: "Preview not available", body: "This file can't be previewed in Admiino. Use Open to view it in Dropbox.", canOpen: true },
   file_unavailable: { title: "File unavailable in Dropbox", body: "This file was deleted or is no longer accessible in Dropbox.", canOpen: false },
-  reauth_required: { title: "Dropbox needs reconnection", body: "A workspace owner or admin needs to reconnect Dropbox before this file can be shown.", canOpen: false },
-  disconnected: { title: "Dropbox disconnected", body: "Dropbox is disconnected for this workspace, so this file can't be shown.", canOpen: false },
+  reauth_required: { title: "Dropbox needs reconnection", body: "The person who attached this file needs to reconnect their Dropbox before it can be shown.", canOpen: false },
+  disconnected: { title: "Dropbox disconnected", body: "The Dropbox account that provided this file is disconnected, so it can't be shown. Ask the person who attached it to reconnect.", canOpen: false },
   rate_limited: { title: "Dropbox is busy", body: "Dropbox is limiting requests right now. Please try again shortly.", canOpen: false },
   provider_unavailable: { title: "Dropbox unavailable", body: "Dropbox is temporarily unavailable. Please try again shortly.", canOpen: false },
   forbidden: { title: "No access", body: "You don't have access to this file.", canOpen: false },

@@ -17,7 +17,7 @@ const ATTACH_ERRORS: Record<string, string> = {
   files_only: "Only files can be attached, not folders.",
   not_selectable: "That file can't be attached.",
   not_found: "That file could not be found in Dropbox.",
-  reauth_required: "Dropbox needs to be reconnected by a workspace owner or admin.",
+  reauth_required: "Your Dropbox connection needs to be reconnected in Settings → Integrations.",
   forbidden: "You don't have permission to attach files here.",
   rate_limited: "Dropbox is limiting requests right now. Please try again shortly.",
   provider_unavailable: "Dropbox is temporarily unavailable. Please try again shortly.",
@@ -80,7 +80,7 @@ export function ConnectedStorageAttachmentsSection({ targetType, targetId, canAt
       {attachments.length ? <ConnectedStorageAttachmentList attachments={attachments} onChanged={refresh} />
         : query.isLoading ? <p className="text-sm text-muted-foreground">Loading Dropbox files…</p>
           : query.error ? <p role="alert" className="text-sm text-destructive-text">Dropbox files could not be loaded. Try switching tabs or refreshing.</p>
-            : <p role="status" className="text-sm text-muted-foreground">No Dropbox files are attached to this project. If Dropbox is not connected, ask a workspace owner to connect it in Settings.</p>}
+            : <p role="status" className="text-sm text-muted-foreground">No Dropbox files are attached to this project. Connect your own Dropbox in Settings → Integrations to attach files.</p>}
     </section>
   );
 }

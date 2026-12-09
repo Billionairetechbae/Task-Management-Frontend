@@ -21,7 +21,6 @@ const INTERNAL_ROLES = new Set(["owner", "admin", "manager", "member"]);
 export default function AttachmentSourcePicker({ onUpload, onGoogleDrive, showGoogleDrive = true, dropboxControl, disabled = false, compact = false }: Props) {
   const { workspaceRole } = useAuth();
   const internal = INTERNAL_ROLES.has(String(workspaceRole));
-  const canConnectDropbox = workspaceRole === "owner" || workspaceRole === "admin";
   const [dropboxAvailable, setDropboxAvailable] = useState(false);
   const [open, setOpen] = useState(false);
   const dropboxEntry = isValidElement(dropboxControl) ? cloneElement(dropboxControl as React.ReactElement<any>, {
@@ -51,9 +50,8 @@ export default function AttachmentSourcePicker({ onUpload, onGoogleDrive, showGo
       <Button type="button" variant="ghost" className="h-10 w-full justify-start gap-3" onClick={() => { setOpen(false); onUpload(); }}><Upload className="h-4 w-4" />Upload from computer</Button>
       {showGoogleDrive && <Button type="button" variant="ghost" className="h-10 w-full justify-start gap-3" onClick={() => { setOpen(false); onGoogleDrive?.(); }}><HardDrive className="h-4 w-4 text-blue-600" />Google Drive</Button>}
       {internal && dropboxAvailable && dropboxEntry}
-      {internal && dropboxControl && !dropboxAvailable && (canConnectDropbox
-        ? <Button asChild type="button" variant="ghost" className="h-10 w-full justify-start gap-3"><Link to="/settings/integrations"><Cloud className="h-4 w-4" />Connect Dropbox</Link></Button>
-        : <p className="px-2 py-2 text-xs text-muted-foreground">A workspace owner or admin must connect Dropbox.</p>)}
+      {internal && dropboxControl && !dropboxAvailable && (
+        <Button asChild type="button" variant="ghost" className="h-10 w-full justify-start gap-3"><Link to="/settings/integrations"><Cloud className="h-4 w-4" />Connect Dropbox</Link></Button>)}
     </PopoverContent>
   </Popover>;
 }

@@ -153,10 +153,10 @@ describe("ConnectedStoragePickerDialog", () => {
     expect(onSelect).not.toHaveBeenCalled(); expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("reconnect required: explains who must reconnect and offers no retry", async () => {
+  it("reconnect required: tells the user to reconnect their own Dropbox and offers no retry", async () => {
     mocks.api.listConnectedStorageItems.mockRejectedValue(apiError(409, { code: "reauth_required" }));
     renderPicker();
-    expect(await screen.findByTestId("picker-error-reconnect")).toHaveTextContent(/owner or admin to reconnect Dropbox/i);
+    expect(await screen.findByTestId("picker-error-reconnect")).toHaveTextContent(/Your Dropbox connection needs to be reconnected/i);
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 

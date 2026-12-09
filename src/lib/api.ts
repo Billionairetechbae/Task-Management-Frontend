@@ -2449,7 +2449,7 @@ class ApiClient {
   async getWhatsAppQuietHours(){return this.get("/integrations/whatsapp/quiet-hours",{includeWorkspace:false});}
   async updateWhatsAppQuietHours(data:{enabled:boolean;startTime:string|null;endTime:string|null;timeZone:string|null}){return this.request("/integrations/whatsapp/quiet-hours",{method:"PUT",headers:this.getAuthHeaders(false),body:JSON.stringify(data)});}
 
-  /* Workspace Connected Storage (Phase 3A). The backend never returns provider tokens; only safe connection metadata. */
+  /* Personal Dropbox connection (belongs to the signed-in user, not a workspace). The backend never returns provider tokens; only safe connection metadata. */
   async listConnectedStorageConnections(): Promise<{ status: string; data: ConnectedStorageListResponse }> {
     return this.request("/connected-storage/connections", { method: "GET", headers: this.getAuthHeaders() });
   }
@@ -5573,7 +5573,7 @@ export interface ConnectedStorageConnectionSummary {
   lastVerifiedAt: string | null;
   connectedAt: string | null;
   disconnectedAt: string | null;
-  /** Present for workspace owners/admins only. */
+  /** The signed-in user's own Dropbox account details. */
   account?: { name: string | null; email: string | null };
   scopes?: string[];
   lastErrorCode?: string | null;
