@@ -300,19 +300,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem("token", response.token);
     }
 
-    // Normal workspace login flow
-    let ws: Workspace[] = [];
-    try {
-      const wsRes = await api.getMyWorkspaces();
-      const payload = (wsRes as any)?.data ?? {};
-      const wsRaw = (payload.workspaces ?? (wsRes as any)?.workspaces ?? []) as any[];
-      ws = (Array.isArray(wsRaw) ? wsRaw : []).map(mapWorkspaceSummary).filter((w) => !!w.id);
-    } catch {}
-
-    if (ws.length === 0) {
-      const wsRaw = (response?.data as any)?.workspaces || (response as any)?.workspaces || [];
-      ws = (Array.isArray(wsRaw) ? wsRaw : []).map(mapWorkspaceSummary).filter((w) => !!w.id);
-    }
+    // Password login already returns the active workspace summaries. Reusing
+    // them avoids a duplicate /auth/workspaces request during the busiest
+    // post-login window. Token hydration and Google sign-in still fetch their
+    // authoritative workspace list because they do not have this payload.
+    const wsRaw = (response?.data as any)?.workspaces || (response as any)?.workspaces || [];
+    const ws: Workspace[] = (Array.isArray(wsRaw) ? wsRaw : []).map(mapWorkspaceSummary).filter((w) => !!w.id);
 
     saveCachedWorkspaces(ws);
     setUser(loggedInUser);
