@@ -11,17 +11,16 @@ import { api, type ConnectedStorageConnectionSummary } from "@/lib/api";
 import { useWorkspaceGovernance } from "@/hooks/useWorkspaceGovernance";
 import { useAuth } from "@/contexts/AuthContext";
 
-// Only internal workspace roles ever see this section. Clients / guests / external users get nothing (the backend rejects them too).
+// Dropbox is a PERSONAL connection: every internal workspace role (owner, admin, manager, member) manages their own, exactly like Google.
+// Clients / guests / external users get nothing: they cannot browse or attach files.
 const INTERNAL_ROLES = ["owner", "admin", "manager", "member"];
-const MANAGE_ROLES = ["owner", "admin"];
 
 const CALLBACK_MESSAGES: Record<string, string> = {
   access_denied: "Dropbox access was not granted.",
   invalid_state: "That connection attempt expired or was already used. Please start again.",
-  connection_exists: "This workspace already has a Dropbox connection.",
+  connection_exists: "Your Dropbox account is already connected.",
   account_mismatch: "That is a different Dropbox account from the one originally connected. Disconnect first to connect a different account.",
   insufficient_scope: "Dropbox did not grant all the permissions Admiino needs. Please try again and allow every permission.",
-  forbidden: "Only workspace owners and admins can connect Dropbox.",
   feature_disabled: "Dropbox is disabled by your workspace administrator.",
 };
 
@@ -38,21 +37,18 @@ export function ConnectedStorageSettings() {
   const governance = useWorkspaceGovernance();
   const dropboxEnabled = governance.capabilities?.dropboxEnabled !== false;
   const [connection, setConnection] = useState<ConnectedStorageConnectionSummary | undefined>();
-  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<"connect" | "reconnect" | "disconnect" | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const isInternal = INTERNAL_ROLES.includes(String(workspaceRole));
-  const roleCanManage = MANAGE_ROLES.includes(String(workspaceRole));
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadFailed(false);
     try {
       const res = await api.listConnectedStorageConnections();
-      setCanManage(Boolean(res.data.canManage));
       setConnection(res.data.connections.find((item) => item.provider === "dropbox"));
     } catch {
       setLoadFailed(true);
@@ -72,7 +68,7 @@ export function ConnectedStorageSettings() {
     const result = url.searchParams.get("connected_storage");
     if (!result) return;
     const code = url.searchParams.get("code") || "";
-    if (result === "success") toast.success("Dropbox connected to this workspace");
+    if (result === "success") toast.success("Dropbox connected");
     else toast.error("Dropbox was not connected", { description: CALLBACK_MESSAGES[code] || "Something went wrong. Please try again." });
     url.searchParams.delete("connected_storage");
     url.searchParams.delete("code");
@@ -81,7 +77,6 @@ export function ConnectedStorageSettings() {
 
   if (!isInternal) return null;
 
-  const manage = canManage && roleCanManage && dropboxEnabled;
   const view = statusView(connection);
   const isCurrent = connection && connection.status !== "disconnected";
 
@@ -118,9 +113,9 @@ export function ConnectedStorageSettings() {
   return (
     <section className="space-y-4" aria-labelledby="connected-storage-heading" data-testid="connected-storage-section">
       <div>
-        <h2 id="connected-storage-heading" className="text-xl font-semibold tracking-tight">Workspace Connected Storage</h2>
+        <h2 id="connected-storage-heading" className="text-xl font-semibold tracking-tight">Dropbox</h2>
         <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-          Shared by this whole workspace and managed by workspace owners and admins. This is separate from the personal integrations above, which belong to your own account.
+          Connect your own Dropbox account to browse your files and attach them to tasks and projects. The connection belongs to you, works in every workspace you are in, and is never shared with other people.
         </p>
       </div>
 
@@ -133,23 +128,21 @@ export function ConnectedStorageSettings() {
               {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Loading" /> : <Badge variant={view.tone}>{view.label}</Badge>}
             </div>
             {loadFailed && <p className="text-sm text-destructive-text mt-1">Could not load the Dropbox connection.</p>}
-            {isCurrent && manage && (connection?.account?.name || connection?.account?.email) && (
+            {isCurrent && (connection?.account?.name || connection?.account?.email) && (
               <p className="text-sm text-muted-foreground mt-1 truncate" data-testid="dropbox-account">
                 {[connection.account?.name, connection.account?.email].filter(Boolean).join(" · ")}
               </p>
             )}
             {connection?.status === "reauth_required" && (
-              <p className="text-sm mt-1 flex items-center gap-1"><ShieldAlert className="w-4 h-4 text-destructive-text" />Dropbox access has expired or was revoked and needs to be reconnected.</p>
+              <p className="text-sm mt-1 flex items-center gap-1"><ShieldAlert className="w-4 h-4 text-destructive-text" />Your Dropbox connection has expired or was revoked. Reconnect to keep browsing and attaching your files.</p>
             )}
-            {!manage && !loading && (
-              <p className="text-sm text-muted-foreground mt-1">
-                {connection?.status === "active" ? "Dropbox is available for attaching files." : "Only workspace owners and admins can connect or manage Dropbox."}
-              </p>
+            {isCurrent && connection?.status === "active" && (
+              <p className="text-sm text-muted-foreground mt-1">Files you attach can be opened by people who can see that task or project. Your Dropbox account and its other files stay private.</p>
             )}
           </div>
         </div>
 
-        {manage && !loading && (
+        {!loading && !loadFailed && (
           <div className="flex gap-2 flex-wrap">
             {!isCurrent && (
               <Button onClick={() => redirectToDropbox("connect")} disabled={busy !== null}>
@@ -173,7 +166,7 @@ export function ConnectedStorageSettings() {
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect Dropbox?</AlertDialogTitle>
             <AlertDialogDescription>
-              Admiino will stop accessing this workspace's Dropbox. Nothing is deleted from Dropbox, and existing links to Dropbox files are kept (they will not open until Dropbox is connected again).
+              Admiino will stop accessing your Dropbox. Nothing is deleted from Dropbox, and files you already attached stay linked, but they will not open until you connect the same Dropbox account again. Other people's Dropbox connections are not affected.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

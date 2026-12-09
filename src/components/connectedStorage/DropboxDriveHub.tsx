@@ -17,7 +17,6 @@ export default function DropboxDriveHub() {
   const dropboxEnabled = governance.capabilities?.dropboxEnabled !== false;
   const { toast } = useToast();
   const internal = INTERNAL_ROLES.has(String(workspaceRole));
-  const canConnect = workspaceRole === "owner" || workspaceRole === "admin";
   const [connected, setConnected] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -31,7 +30,7 @@ export default function DropboxDriveHub() {
   useEffect(() => {
     if (!internal) return;
     let live = true;
-    // A different workspace means different connections, projects and tasks: start clean.
+    // A different workspace means different projects and tasks: start clean. (The Dropbox connection itself is personal and follows the user.)
     setTarget(null); setTasks([]); setProjects([]); setConnected(null); knownTasks.current.clear();
     setLoading(true);
     Promise.all([
@@ -90,10 +89,10 @@ export default function DropboxDriveHub() {
   return <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
     <header className="flex items-start gap-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-700"><Cloud className="h-5 w-5" /></span>
-      <div><h2 className="font-semibold">Dropbox Connected Storage</h2><p className="mt-1 text-sm text-muted-foreground">Dropbox is a workspace connection. Files stay in Dropbox; Admiino stores references when you attach them to work.</p></div>
+      <div><h2 className="font-semibold">Dropbox Connected Storage</h2><p className="mt-1 text-sm text-muted-foreground">Browse your own Dropbox. Files stay in Dropbox; Admiino stores references when you attach them to work.</p></div>
     </header>
-    {loading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Checking workspace connection…</p>
-      : connected === false ? <div className="rounded-lg border border-dashed p-5"><p className="font-medium">Dropbox is not connected for this workspace.</p><p className="mt-1 text-sm text-muted-foreground">{canConnect ? "Connect a workspace Dropbox account to browse and attach files." : "Ask a workspace owner or admin to connect Dropbox."}</p>{canConnect && <Button asChild className="mt-3"><Link to="/settings/integrations">Connect Dropbox</Link></Button>}</div>
+    {loading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Checking your Dropbox connection…</p>
+      : connected === false ? <div className="rounded-lg border border-dashed p-5"><p className="font-medium">Dropbox is not connected.</p><p className="mt-1 text-sm text-muted-foreground">Connect your Dropbox account to browse and attach your files.</p><Button asChild className="mt-3"><Link to="/settings/integrations">Connect Dropbox</Link></Button></div>
       : <>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
           <ResourcePicker projects={pickerProjects} tasks={pickerTasks} value={target} onChange={setTarget} onTaskQuery={searchTasks} tasksLoading={tasksLoading} loading={loading}

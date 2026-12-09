@@ -32,8 +32,8 @@ const formatSize = (bytes: number | null) => {
 
 const OPEN_ERRORS: Record<string, string> = {
   file_unavailable: "This file is no longer available in Dropbox.",
-  disconnected: "Dropbox is disconnected for this workspace.",
-  reauth_required: "Dropbox needs to be reconnected by a workspace owner or admin.",
+  disconnected: "The Dropbox account that provided this file is disconnected. Ask the person who attached it to reconnect.",
+  reauth_required: "The Dropbox connection for this file needs to be reconnected by the person who attached it.",
   rate_limited: "Dropbox is limiting requests right now. Please try again shortly.",
   provider_unavailable: "Dropbox is temporarily unavailable. Please try again shortly.",
   no_link: "Dropbox will not provide a link for this file.",
