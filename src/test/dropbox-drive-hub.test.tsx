@@ -21,22 +21,13 @@ describe("Dropbox file hub", () => {
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
-  it("offers workspace admins a connect action when Dropbox is disconnected", async () => {
-    mocks.role = "owner";
+  it.each(["owner", "admin", "manager", "member"])("%s can connect their own Dropbox when it is disconnected (no owner/admin approval)", async (role) => {
+    mocks.role = role;
     mocks.list.mockResolvedValue({ data: { connections: [] } });
     mocks.tasks.mockResolvedValue({ data: { tasks: [] } });
     mocks.projects.mockResolvedValue({ data: { projects: [] } });
     view();
     expect(await screen.findByRole("link", { name: "Connect Dropbox" })).toHaveAttribute("href", "/settings/integrations");
-  });
-
-  it("tells members that an owner or admin must connect Dropbox", async () => {
-    mocks.role = "member";
-    mocks.list.mockResolvedValue({ data: { connections: [] } });
-    mocks.tasks.mockResolvedValue({ data: { tasks: [] } });
-    mocks.projects.mockResolvedValue({ data: { projects: [] } });
-    view();
-    expect(await screen.findByText(/Ask a workspace owner or admin to connect Dropbox/)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Connect Dropbox" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/owner or admin/i)).not.toBeInTheDocument();
   });
 });

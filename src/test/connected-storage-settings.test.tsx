@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   role: "owner" as string | null,
+  dropboxEnabled: true,
   api: {
     listConnectedStorageConnections: vi.fn(), startDropboxConnection: vi.fn(), reconnectConnectedStorage: vi.fn(), disconnectConnectedStorage: vi.fn(),
     listIntegrations: vi.fn(), getWhatsAppAccount: vi.fn(), listIntegrationActivity: vi.fn(),
@@ -18,7 +19,7 @@ vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ workspaceRole: mocks.role, user: { id: "u1" } }) }));
 vi.mock("@/hooks/use-google-integration", () => ({ default: () => ({ data: { connected: false } }) }));
 vi.mock("@/hooks/useGoogleIntegration", () => ({ useGoogleIntegration: () => mocks.google }));
-vi.mock("@/hooks/useWorkspaceGovernance", () => ({ useWorkspaceGovernance: () => ({ capabilities: { googleDriveEnabled: true, dropboxEnabled: true, automationsEnabled: true, timeTrackingEnabled: true, memberInvitesRestricted: false, projectCreationRestricted: false, teamManagementRestricted: false, clientInvitesRestricted: false, integrationManagementRestricted: false }, settings: undefined, permitted: true, isLoading: false }) }));
+vi.mock("@/hooks/useWorkspaceGovernance", () => ({ useWorkspaceGovernance: () => ({ capabilities: { googleDriveEnabled: true, dropboxEnabled: mocks.dropboxEnabled, automationsEnabled: true, timeTrackingEnabled: true, memberInvitesRestricted: false, projectCreationRestricted: false, teamManagementRestricted: false, clientInvitesRestricted: false, integrationManagementRestricted: false }, settings: undefined, permitted: true, isLoading: false }) }));
 vi.mock("@/components/dashboard/DashboardLayout", () => ({ default: ({ children }: any) => <div>{children}</div> }));
 vi.mock("@/components/integrations/WhatsAppSettings", () => ({ WhatsAppSettings: () => null }));
 vi.mock("@/components/integrations/McpConnections", () => ({
@@ -34,7 +35,7 @@ const connection = (extra: Record<string, unknown> = {}) => ({
 });
 const respond = (canManage: boolean, connections: unknown[]) => mocks.api.listConnectedStorageConnections.mockResolvedValue({ status: "success", data: { canManage, connections } });
 
-describe("Workspace Connected Storage settings", () => {
+describe("Personal Dropbox settings", () => {
   const assign = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
@@ -42,7 +43,7 @@ describe("Workspace Connected Storage settings", () => {
     Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, assign, href: "http://localhost:3000/settings?tab=integrations" } });
   });
 
-  it("owner sees the connected Dropbox account with Disconnect, and no Connect button", async () => {
+  it("a connected user sees their Dropbox account with Disconnect, and no Connect button", async () => {
     respond(true, [connection()]);
     render(<ConnectedStorageSettings />);
     expect(await screen.findByText("Connected")).toBeInTheDocument();
@@ -52,14 +53,17 @@ describe("Workspace Connected Storage settings", () => {
     expect(screen.queryByRole("button", { name: "Reconnect" })).not.toBeInTheDocument();
   });
 
-  it("clearly separates workspace storage from personal integrations", async () => {
+  it("is a personal connection: says it belongs to the user and is not shared", async () => {
     respond(true, []);
     render(<ConnectedStorageSettings />);
-    expect(await screen.findByRole("heading", { name: "Workspace Connected Storage" })).toBeInTheDocument();
-    expect(screen.getByText(/separate from the personal integrations/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dropbox" })).toBeInTheDocument();
+    expect(screen.getByText(/connect your own dropbox account/i)).toBeInTheDocument();
+    expect(screen.getByText(/never shared with other people/i)).toBeInTheDocument();
+    expect(screen.queryByText(/workspace connected storage/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/owners and admins/i)).not.toBeInTheDocument();
   });
 
-  it("disconnected workspace: Connect Dropbox starts OAuth through the backend and redirects to the returned URL", async () => {
+  it("disconnected: Connect Dropbox starts OAuth through the backend and redirects to the returned URL", async () => {
     respond(true, []);
     mocks.api.startDropboxConnection.mockResolvedValue({ status: "success", data: { authorizationUrl: "https://www.dropbox.com/oauth2/authorize?state=abc" } });
     render(<ConnectedStorageSettings />);
@@ -106,22 +110,37 @@ describe("Workspace Connected Storage settings", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("Dropbox disconnected.");
   });
 
-  it.each(["manager", "member"])("%s sees availability only: no credential controls and no account identity", async (role) => {
+  it.each(["owner", "admin", "manager", "member"])("%s gets the same personal controls: Connect when disconnected, account details + Disconnect when connected", async (role) => {
     mocks.role = role;
-    respond(false, [{ id: "conn-1", provider: "dropbox", status: "active", lastVerifiedAt: null, connectedAt: null, disconnectedAt: null }]);
+    respond(true, []);
+    const first = render(<ConnectedStorageSettings />);
+    expect(await screen.findByRole("button", { name: /connect dropbox/i })).toBeInTheDocument();
+    expect(screen.queryByText(/only workspace owners/i)).not.toBeInTheDocument();
+    first.unmount();
+    respond(true, [connection()]);
     render(<ConnectedStorageSettings />);
     expect(await screen.findByText("Connected")).toBeInTheDocument();
-    expect(screen.getByText(/available for attaching files/i)).toBeInTheDocument();
-    for (const name of [/connect dropbox/i, /^reconnect$/i, /^disconnect$/i]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dropbox-account")).not.toBeInTheDocument();
+    expect(screen.getByTestId("dropbox-account")).toHaveTextContent("Ada Lovelace · ada@example.test");
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
+    expect(screen.getByText(/your dropbox account and its other files stay private/i)).toBeInTheDocument();
   });
 
-  it("an admin role without backend manage rights (stale UI) still gets no controls", async () => {
-    mocks.role = "admin";
-    respond(false, []);
+  it("a member whose authorisation expired sees a clear message and Reconnect", async () => {
+    mocks.role = "member";
+    respond(true, [connection({ status: "reauth_required" })]);
     render(<ConnectedStorageSettings />);
-    await screen.findByText("Disconnected");
+    expect(await screen.findByText("Reconnect required")).toBeInTheDocument();
+    expect(screen.getByText(/your dropbox connection has expired or was revoked/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
+  });
+
+  it("the workspace's Dropbox switch still applies: a disabled workspace shows the notice and no controls", async () => {
+    mocks.dropboxEnabled = false;
+    respond(true, []);
+    render(<ConnectedStorageSettings />);
+    expect(await screen.findByText(/disabled by your workspace administrator/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /connect dropbox/i })).not.toBeInTheDocument();
+    mocks.dropboxEnabled = true;
   });
 
   it.each(["guest", null])("client/external (%s) sees nothing and the API is never called", async (role) => {
@@ -144,16 +163,16 @@ describe("Workspace Connected Storage settings", () => {
 
   it("start failure surfaces a toast and does not redirect", async () => {
     respond(true, []);
-    mocks.api.startDropboxConnection.mockRejectedValue(new Error("A Dropbox connection already exists for this workspace."));
+    mocks.api.startDropboxConnection.mockRejectedValue(new Error("Your Dropbox account is already connected."));
     render(<ConnectedStorageSettings />);
     await userEvent.click(await screen.findByRole("button", { name: /connect dropbox/i }));
-    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith("Could not start Dropbox connection", expect.objectContaining({ description: expect.stringMatching(/already exists/) })));
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith("Could not start Dropbox connection", expect.objectContaining({ description: expect.stringMatching(/already connected/) })));
     expect(assign).not.toHaveBeenCalled();
   });
 });
 
 describe("existing personal Google integration page is unchanged", () => {
-  it("still renders the Google integration card alongside the new workspace section", async () => {
+  it("still renders the Google integration card alongside the personal Dropbox section", async () => {
     mocks.role = "owner";
     respond(true, []);
     mocks.api.listIntegrations.mockResolvedValue({ data: { integrations: [{ id: "google", name: "Google", available: true, connected: false }] } });
@@ -163,7 +182,7 @@ describe("existing personal Google integration page is unchanged", () => {
     render(<QueryClientProvider client={client}><MemoryRouter><Integrations embedded /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("Google")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Integrations" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Workspace Connected Storage" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dropbox" })).toBeInTheDocument();
     expect(mocks.api.listIntegrations).toHaveBeenCalled();
   });
 

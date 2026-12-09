@@ -28,7 +28,7 @@ interface Crumb { id: string | null; name: string }
 function classifyError(err: any): PickerError {
   const status: number | undefined = err?.statusCode ?? err?.status;
   const code: string | undefined = err?.body?.code;
-  if (code === "reauth_required" || code === "disconnected") return { kind: "reconnect", message: "Dropbox access needs to be reconnected. Ask a workspace owner or admin to reconnect Dropbox in Settings → Integrations." };
+  if (code === "reauth_required" || code === "disconnected") return { kind: "reconnect", message: "Your Dropbox connection needs to be reconnected. Reconnect Dropbox in Settings → Integrations." };
   if (status === 429 || code === "rate_limited") {
     const seconds = Number(err?.body?.retryAfterSeconds) || undefined;
     return { kind: "rate_limited", retryAfterSeconds: seconds, message: `Dropbox is limiting requests right now. Please try again${seconds ? ` in about ${seconds} seconds` : " shortly"}.` };

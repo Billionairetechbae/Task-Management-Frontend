@@ -121,7 +121,7 @@ describe("Task comments with Dropbox files", () => {
   });
 
   it("failed submission leaves no visible attachment, keeps the selection for retry, and removes the optimistic comment", async () => {
-    mocks.api.addTaskComment.mockRejectedValue(Object.assign(new Error("Dropbox needs to be reconnected by a workspace owner or admin."), { statusCode: 409, body: { code: "reauth_required" } }));
+    mocks.api.addTaskComment.mockRejectedValue(Object.assign(new Error("Your Dropbox connection has expired or was revoked. Reconnect Dropbox in Settings > Integrations."), { statusCode: 409, body: { code: "reauth_required" } }));
     renderTask();
     await screen.findByText("Here is the spec");
     await pickInComposer();
