@@ -1,26 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Cloud, FolderOpen, Loader2 } from "lucide-react";
 import { ResourcePicker, type PickerTarget } from "./ResourcePicker";
 import { api, type Project, type Task } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { fetchProjects, useProjectsQuery } from "@/hooks/useCoreQueries";
+import { queryKeys } from "@/lib/queryKeys";
 import { ConnectedStorageAttachmentsSection } from "./ConnectedStorageAttachmentsSection";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceGovernance } from "@/hooks/useWorkspaceGovernance";
 
 const INTERNAL_ROLES = new Set(["owner", "admin", "manager", "member"]);
+const EMPTY_PROJECTS: Project[] = [];
 
 export default function DropboxDriveHub() {
+  const queryClient = useQueryClient();
   const { workspaceRole, user, activeCompanyId } = useAuth();
   const governance = useWorkspaceGovernance();
   const dropboxEnabled = governance.capabilities?.dropboxEnabled !== false;
   const { toast } = useToast();
   const internal = INTERNAL_ROLES.has(String(workspaceRole));
+  const projectsQuery = useProjectsQuery([], activeCompanyId, internal);
+  const projects = projectsQuery.data ?? EMPTY_PROJECTS;
   const [connected, setConnected] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [target, setTarget] = useState<PickerTarget | null>(null);
   const [tasksLoading, setTasksLoading] = useState(false);
   const knownTasks = useRef(new Map<string, Task>());
@@ -31,24 +37,27 @@ export default function DropboxDriveHub() {
     if (!internal) return;
     let live = true;
     // A different workspace means different projects and tasks: start clean. (The Dropbox connection itself is personal and follows the user.)
-    setTarget(null); setTasks([]); setProjects([]); setConnected(null); knownTasks.current.clear();
+    setTarget(null); setTasks([]); setConnected(null); knownTasks.current.clear();
     setLoading(true);
     Promise.all([
       api.listConnectedStorageConnections(),
       api.getTasks({ limit: 50, page: 1 }),
-      api.getProjects(),
-    ]).then(([connectionResponse, taskResponse, projectResponse]) => {
+      queryClient.fetchQuery({
+        queryKey: queryKeys.projects(activeCompanyId),
+        queryFn: () => fetchProjects([], activeCompanyId),
+        staleTime: 60_000,
+      }),
+    ]).then(([connectionResponse, taskResponse]) => {
       if (!live) return;
       setConnected(connectionResponse.data.connections.some((connection) => connection.provider === "dropbox" && connection.status === "active"));
       const initial = taskResponse.data.tasks ?? [];
       initial.forEach((task) => task.id && knownTasks.current.set(String(task.id), task));
       setTasks(initial);
-      setProjects((projectResponse.data as any)?.projects ?? []);
     }).catch((error: any) => {
       if (live) toast({ title: "Could not load Connected Storage", description: error?.message || "Try again later.", variant: "destructive" });
     }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [internal, toast, activeCompanyId]);
+  }, [internal, toast, activeCompanyId, queryClient]);
 
   // Task lists are searched on the server (bounded, already filtered to what this user may see), never loaded in bulk.
   const searchTasks = useCallback(({ q, projectId }: { q: string; projectId: string | null }) => {

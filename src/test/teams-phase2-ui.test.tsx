@@ -17,6 +17,7 @@ const apiMock = vi.hoisted(() => ({
   getLeaveRequirements: vi.fn(),
   leaveWorkspace: vi.fn(),
   getMyWorkspaces: vi.fn(),
+  toast: vi.fn(),
 }));
 
 const authMock = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ const authMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({ api: apiMock, ApiError: class ApiError extends Error { statusCode = 409; } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => authMock }));
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: apiMock.toast }) }));
 vi.mock("@/components/dashboard/DashboardLayout", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/dashboard/DashboardComponents", () => ({
   PageHeader: ({ title, actions }: { title: string; actions?: React.ReactNode }) => <header><h1>{title}</h1>{actions}</header>,
@@ -102,6 +103,7 @@ describe("Teams leadership handover UI", () => {
     await user.click(screen.getByRole("option", { name: "Richard User" }));
     await user.click(screen.getByRole("button", { name: /save lead/i }));
     await waitFor(() => expect(apiMock.assignTeamLead).toHaveBeenCalledWith("team-1", "replacement-member", expect.objectContaining({ confirmTransfer: true, expectedCurrentLeadMemberId: "lead-member" })));
+    await waitFor(() => expect(apiMock.listTeams).toHaveBeenCalledTimes(2));
   });
 
   it("does not allow the current lead to be removed by bulk action", async () => {

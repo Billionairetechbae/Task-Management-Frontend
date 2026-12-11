@@ -12,6 +12,7 @@ import { taskWorkbenchPath, teamSubtaskPath, teamTaskPath } from "@/lib/taskExec
 import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useTeamsQuery } from "@/hooks/useCoreQueries";
 import { splitTeamsByActiveMembership, activeTeamMemberCount } from "@/lib/teamMembershipSections";
 
 const nameOf = (person: any) => person ? `${person.firstName || ""} ${person.lastName || ""}`.trim() || "Unassigned" : "Unassigned";
@@ -24,8 +25,8 @@ export default function TeamTaskView() {
   const { user, activeCompanyId } = useAuth();
   const { toast } = useToast();
   const taskQuery = useQuery({ queryKey: ["team-task", teamId, taskId, activeCompanyId], queryFn: () => api.getTaskById(taskId!), enabled: !!teamId && !!taskId, retry: false });
-  const teamsQuery = useQuery({ queryKey: ["teams-navigator", activeCompanyId], queryFn: () => api.listTeams(), staleTime: 60_000, enabled: !!activeCompanyId });
-  const teams = teamsQuery.data?.data?.teams || [];
+  const teamsQuery = useTeamsQuery(activeCompanyId, !!activeCompanyId);
+  const teams = teamsQuery.data || [];
   const teamSections = splitTeamsByActiveMembership(teams, user?.id);
   const task = taskQuery.data?.data?.task;
   const access = taskQuery.data?.data?.access;

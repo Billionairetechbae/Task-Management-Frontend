@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, AllTasksFilters, Task, Team, CustomFieldDefinition } from "@/lib/api";
+import { api, AllTasksFilters, Task, CustomFieldDefinition } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTeamsQuery } from "@/hooks/useCoreQueries";
 import { useToast } from "@/hooks/use-toast";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import TaskEditDrawer from "@/components/dashboard/TaskEditDrawer";
@@ -79,12 +80,13 @@ const AllTasks = () => {
   const [watchedOnly, setWatchedOnly] = useState(false);
   const [hasSubtasksOnly, setHasSubtasksOnly] = useState(false);
   const [teamId, setTeamId] = useState("all");
-  const [teams, setTeams] = useState<Team[]>([]);
   const [customFieldDefinitions, setCustomFieldDefinitions] = useState<CustomFieldDefinition[]>([]);
   const [customFieldColumnIds, setCustomFieldColumnIds] = useState<string[]>([]);
   const [customFieldFilters, setCustomFieldFilters] = useState<{ fieldId: string; op: string; value: string }[]>([]);
   const [customFilterUsers, setCustomFilterUsers] = useState<{ id: string; name: string }[]>([]);
   const singleWorkspaceContext = Boolean(activeCompanyId && companyId === activeCompanyId && companyId !== "all");
+  const teamsQuery = useTeamsQuery(companyId === "all" ? null : companyId, companyId !== "all");
+  const teams = teamsQuery.data || [];
 
   useEffect(() => {
     let alive = true;
@@ -140,16 +142,7 @@ const AllTasks = () => {
   }, [activeCompanyId, isMyTasksRoute]);
 
   useEffect(() => {
-    let cancelled = false;
     setTeamId("all");
-    if (companyId === "all") {
-      setTeams([]);
-      return;
-    }
-    api.listTeams()
-      .then((response) => { if (!cancelled) setTeams(response.data.teams || []); })
-      .catch(() => { if (!cancelled) setTeams([]); });
-    return () => { cancelled = true; };
   }, [companyId]);
 
   useEffect(() => {

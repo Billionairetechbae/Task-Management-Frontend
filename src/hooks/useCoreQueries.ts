@@ -4,6 +4,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { filterTopLevelTasks } from "@/lib/taskListUtils";
 
+export const WORKSPACE_LIST_STALE_TIME = 15_000;
+
 export interface DashboardTeamStats {
   /** Canonical, explicit categories. Absent only when talking to a backend that predates the membership summary. */
   membership: MembershipSummary | null;
@@ -164,21 +166,58 @@ export const useDashboardData = () => {
   });
 };
 
-export const fetchProjects = async (customFieldColumns: string[] = []): Promise<Project[]> => {
-  const res = await api.getProjects({ customFieldColumns });
-  const arr =
-    (res as any)?.data?.projects || (res as any)?.projects || (res as any)?.data || [];
-  return Array.isArray(arr) ? arr : [];
+export const fetchProjects = async (
+  customFieldColumns: string[] = [],
+  workspaceId?: string | null
+): Promise<Project[]> => {
+  const filters = {
+    ...(customFieldColumns.length ? { customFieldColumns } : {}),
+    ...(workspaceId ? { workspaceId } : {}),
+  };
+  const res = await api.getProjects(filters);
+  const response = res as {
+    data?: { projects?: Project[]; items?: Project[] } | Project[];
+    projects?: Project[];
+  };
+  if (Array.isArray(response.data)) return response.data;
+  return response.data?.projects ?? response.data?.items ?? response.projects ?? [];
 };
 
-export const useProjectsQuery = (customFieldColumns: string[] = []) => {
+export const useProjectsQuery = (
+  customFieldColumns: string[] = [],
+  workspaceId?: string | null,
+  enabled = true
+) => {
   const { activeCompanyId, user } = useAuth();
+  const requestedWorkspaceId = workspaceId === undefined ? activeCompanyId : workspaceId;
+  const queryKey = customFieldColumns.length
+    ? [...queryKeys.projects(requestedWorkspaceId), "custom-fields", customFieldColumns]
+    : queryKeys.projects(requestedWorkspaceId);
 
   return useQuery({
-    queryKey: [...queryKeys.projects(activeCompanyId), { customFieldColumns }],
-    queryFn: () => fetchProjects(customFieldColumns),
-    enabled: Boolean(user),
-    placeholderData: (previous) => previous,
+    queryKey,
+    queryFn: () => fetchProjects(customFieldColumns, requestedWorkspaceId),
+    enabled: enabled && Boolean(user),
+  });
+};
+
+export const fetchTeams = async (workspaceId?: string | null) => {
+  const response = await api.listTeams(workspaceId || undefined);
+  return response.data?.teams || [];
+};
+
+export const useTeamsQuery = (
+  workspaceId?: string | null,
+  enabled = true
+) => {
+  const { activeCompanyId, user } = useAuth();
+  const requestedWorkspaceId = workspaceId === undefined ? activeCompanyId : workspaceId;
+
+  return useQuery({
+    queryKey: queryKeys.teamList(requestedWorkspaceId),
+    queryFn: () => fetchTeams(requestedWorkspaceId),
+    enabled: enabled && Boolean(user && requestedWorkspaceId),
+    staleTime: WORKSPACE_LIST_STALE_TIME,
   });
 };
 

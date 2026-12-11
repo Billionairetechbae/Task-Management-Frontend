@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api, Team } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { useTeamsQuery } from "@/hooks/useCoreQueries";
 
 interface TeamSelectorProps {
   value?: string | null;
@@ -15,29 +15,29 @@ interface TeamSelectorProps {
 export default function TeamSelector({ value, onChange, label = "Team", disabled }: TeamSelectorProps) {
   const { activeCompanyId } = useAuth();
   const { toast } = useToast();
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [loading, setLoading] = useState(false);
+  const teamsQuery = useTeamsQuery();
+  const teams = teamsQuery.data || [];
+  const onChangeRef = useRef(onChange);
+  const notifiedError = useRef<string | null>(null);
+  onChangeRef.current = onChange;
+  const loading = Boolean(activeCompanyId && teamsQuery.isFetching);
 
   useEffect(() => {
-    let cancelled = false;
-    setTeams([]);
-    if (!activeCompanyId) return;
-    setLoading(true);
-    api.listTeams()
-      .then((response) => {
-        if (cancelled) return;
-        const nextTeams = response.data.teams || [];
-        setTeams(nextTeams);
-        if (value && !nextTeams.some((team) => team.id === value)) onChange(null);
-      })
-      .catch((error: any) => {
-        if (cancelled) return;
-        onChange(null);
-        toast({ title: "Teams unavailable", description: error.message, variant: "destructive" });
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [activeCompanyId]);
+    if (!activeCompanyId || !teamsQuery.isSuccess || !value || !teamsQuery.data) return;
+    if (!teamsQuery.data.some((team) => team.id === value)) onChangeRef.current(null);
+  }, [activeCompanyId, teamsQuery.data, teamsQuery.isSuccess, value]);
+
+  useEffect(() => {
+    if (!activeCompanyId || !teamsQuery.isError) {
+      notifiedError.current = null;
+      return;
+    }
+    const errorKey = `${activeCompanyId}:${(teamsQuery.error as Error)?.message || "error"}`;
+    if (notifiedError.current === errorKey) return;
+    notifiedError.current = errorKey;
+    onChangeRef.current(null);
+    toast({ title: "Teams unavailable", description: (teamsQuery.error as Error).message, variant: "destructive" });
+  }, [activeCompanyId, teamsQuery.error, teamsQuery.isError, toast]);
 
   return (
     <div className="space-y-1.5">

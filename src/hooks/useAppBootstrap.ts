@@ -32,7 +32,8 @@ export const useAppBootstrap = () => {
         }),
         queryClient.prefetchQuery({
           queryKey: queryKeys.projects(activeCompanyId),
-          queryFn: fetchProjects,
+          queryFn: () => fetchProjects(),
+          staleTime: 60_000,
         }),
       ]);
     };

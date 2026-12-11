@@ -4,10 +4,11 @@ import { Activity, AlertTriangle, CheckCircle2, ClipboardList, FolderKanban, Use
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { ContentCard, EmptyState, LoadingState, PageHeader, StatsCard } from "@/components/dashboard/DashboardComponents";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api, Project, Team, WorkspaceDeliveryInsights, WorkspaceInsights as WorkspaceInsightsData, WorkspaceInsightsHistory } from "@/lib/api";
+import { api, WorkspaceDeliveryInsights, WorkspaceInsights as WorkspaceInsightsData, WorkspaceInsightsHistory } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { useProjectsQuery, useTeamsQuery } from "@/hooks/useCoreQueries";
 
 const STATUS_OPTIONS = [
   ["all", "All statuses"],
@@ -38,16 +39,8 @@ export default function WorkspaceInsights() {
   const [from, setFrom] = useState(() => formatDateInput(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000)));
   const [to, setTo] = useState(() => formatDateInput(new Date()));
 
-  const teamsQuery = useQuery({
-    queryKey: ["workspace-insight-teams", activeCompanyId],
-    queryFn: () => api.listTeams(),
-    enabled: Boolean(activeCompanyId),
-  });
-  const projectsQuery = useQuery({
-    queryKey: ["workspace-insight-projects", activeCompanyId],
-    queryFn: () => api.getProjects(),
-    enabled: Boolean(activeCompanyId),
-  });
+  const teamsQuery = useTeamsQuery(activeCompanyId, Boolean(activeCompanyId));
+  const projectsQuery = useProjectsQuery([], activeCompanyId, Boolean(activeCompanyId));
 
   useEffect(() => {
     setTeamId("all");
@@ -88,9 +81,8 @@ export default function WorkspaceInsights() {
   const data = insightsQuery.data?.data as WorkspaceInsightsData | undefined;
   const history = historyQuery.data?.data as WorkspaceInsightsHistory | undefined;
   const delivery = deliveryQuery.data?.data as WorkspaceDeliveryInsights | undefined;
-  const teams = (teamsQuery.data?.data?.teams || []) as Team[];
-  const projectPayload = projectsQuery.data?.data as { projects?: Project[] } | undefined;
-  const projects = projectPayload?.projects || [];
+  const teams = teamsQuery.data || [];
+  const projects = projectsQuery.data || [];
 
   if (!activeCompanyId) {
     return <DashboardLayout><EmptyState icon={Users} title="Choose a workspace" description="Select an active workspace to view operational insights." /></DashboardLayout>;
