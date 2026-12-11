@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   activeCompanyId: "workspace-1",
@@ -22,7 +22,7 @@ vi.mock("@/lib/api", () => ({
 import { fetchProjects, useProjectsQuery, useTeamsQuery, WORKSPACE_LIST_STALE_TIME } from "@/hooks/useCoreQueries";
 import { useRealtimeCacheSync } from "@/hooks/useRealtimeCacheSync";
 import { queryKeys } from "@/lib/queryKeys";
-import { websocketService } from "@/lib/websocket";
+import { websocketService, type WebSocketHandler } from "@/lib/websocket";
 
 const createClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: WORKSPACE_LIST_STALE_TIME } } });
@@ -32,6 +32,10 @@ const wrapperFor = (client: QueryClient) =>
     <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 
 describe("shared workspace list queries", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     state.activeCompanyId = "workspace-1";
@@ -83,6 +87,11 @@ describe("shared workspace list queries", () => {
 
   it("refreshes canonical list caches after project and membership realtime changes", async () => {
     const client = createClient();
+    const handlers = new Map<string, WebSocketHandler>();
+    vi.spyOn(websocketService, "on").mockImplementation((event, handler) => {
+      handlers.set(event, handler);
+    });
+    vi.spyOn(websocketService, "off").mockImplementation(() => {});
     const { result } = renderHook(() => {
       const projects = useProjectsQuery();
       const teams = useTeamsQuery();
@@ -96,12 +105,12 @@ describe("shared workspace list queries", () => {
     });
 
     await act(async () => {
-      (websocketService as any).handleMessage({ type: "project_updated", companyId: "workspace-1" });
+      handlers.get("project_updated")?.({ type: "project_updated", companyId: "workspace-1" });
     });
     await waitFor(() => expect(state.getProjects).toHaveBeenCalledTimes(2));
 
     await act(async () => {
-      (websocketService as any).handleMessage({ type: "workspace_membership_changed", companyId: "workspace-1" });
+      handlers.get("workspace_membership_changed")?.({ type: "workspace_membership_changed", companyId: "workspace-1" });
     });
     await waitFor(() => expect(state.listTeams).toHaveBeenCalledTimes(2));
   });

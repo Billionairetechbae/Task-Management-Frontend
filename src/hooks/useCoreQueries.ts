@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { filterTopLevelTasks } from "@/lib/taskListUtils";
 
-export const WORKSPACE_LIST_STALE_TIME = 15_000;
+export const WORKSPACE_LIST_STALE_TIME = 60_000;
 
 export interface DashboardTeamStats {
   /** Canonical, explicit categories. Absent only when talking to a backend that predates the membership summary. */
