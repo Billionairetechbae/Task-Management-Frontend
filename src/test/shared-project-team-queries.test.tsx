@@ -65,24 +65,31 @@ describe("shared workspace list queries", () => {
 
   it("deduplicates simultaneous Teams consumers and keeps results workspace-scoped", async () => {
     const client = createClient();
-    const { result, rerender } = renderHook(
+    const wrapper = wrapperFor(client);
+    const firstConsumers = renderHook(
       () => [useTeamsQuery(), useTeamsQuery()] as const,
-      { wrapper: wrapperFor(client) }
+      { wrapper }
     );
 
-    await waitFor(() => expect(result.current[0].data?.[0]?.id).toBe("team-workspace-1"));
+    await waitFor(() => expect(firstConsumers.result.current[0].data?.[0]?.id).toBe("team-workspace-1"));
+    expect(state.listTeams).toHaveBeenCalledTimes(1);
+    firstConsumers.unmount();
+
+    const consumerAfterNavigation = renderHook(() => useTeamsQuery(), { wrapper });
+    await waitFor(() => expect(consumerAfterNavigation.result.current.data?.[0]?.id).toBe("team-workspace-1"));
     expect(state.listTeams).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       state.activeCompanyId = "workspace-2";
-      rerender();
+      consumerAfterNavigation.rerender();
     });
 
-    await waitFor(() => expect(result.current[0].data?.[0]?.id).toBe("team-workspace-2"));
+    await waitFor(() => expect(consumerAfterNavigation.result.current.data?.[0]?.id).toBe("team-workspace-2"));
     expect(state.listTeams.mock.calls.map(([workspaceId]) => workspaceId)).toEqual([
       "workspace-1",
       "workspace-2",
     ]);
+    consumerAfterNavigation.unmount();
   });
 
   it("refreshes canonical list caches after project and membership realtime changes", async () => {
