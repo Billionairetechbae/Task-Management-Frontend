@@ -77,6 +77,8 @@ import {
 import { taskWorkbenchPath, teamSubtaskPath, teamTaskPath } from "@/lib/taskExecutionRoutes";
 import { canAdminWorkspace, canManageWorkspace } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { fetchTeams, useTeamsQuery, WORKSPACE_LIST_STALE_TIME } from "@/hooks/useCoreQueries";
+import { queryKeys } from "@/lib/queryKeys";
 
 type TeamTab = "overview" | "tasks" | "chat" | "activity" | "settings";
 type DialogMode = "members" | "lead" | "edit" | "create" | null;
@@ -128,6 +130,7 @@ export default function Teams() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { activeCompanyId, user, workspaceRole } = useAuth();
+  const teamsQuery = useTeamsQuery(activeCompanyId);
   const { toast } = useToast();
   const canManage = canManageWorkspace(workspaceRole, user?.role);
   // Team membership is an Owner/Executive operation (the backend rejects Managers); a Manager only gets it as the team's designated Lead.
@@ -209,11 +212,15 @@ export default function Teams() {
     setTeamListError(false);
     try {
       const [teamResponse, memberResponse] = await Promise.all([
-        api.listTeams(),
+        queryClient.fetchQuery({
+          queryKey: queryKeys.teamList(requestedWorkspaceId),
+          queryFn: () => fetchTeams(requestedWorkspaceId),
+          staleTime: WORKSPACE_LIST_STALE_TIME,
+        }),
         canManage ? api.getCompanyTeam() : Promise.resolve({ data: { members: [] as CompanyMember[] } }),
       ]);
       if (requestVersion !== teamsLoadVersion.current) return;
-      const nextTeams = teamResponse.data.teams || [];
+      const nextTeams = teamResponse;
       setTeams(nextTeams);
       setTeamsWorkspaceId(requestedWorkspaceId);
       setMembers(memberResponse.data.members || []);
@@ -232,7 +239,20 @@ export default function Teams() {
     } finally {
       if (requestVersion === teamsLoadVersion.current) setLoading(false);
     }
-  }, [activeCompanyId, canManage, toast]);
+  }, [activeCompanyId, canManage, queryClient, toast]);
+
+  useEffect(() => {
+    if (!activeCompanyId || teamsQuery.data === undefined) return;
+    const nextTeams = teamsQuery.data;
+    setTeams(nextTeams);
+    setTeamsWorkspaceId(activeCompanyId);
+    setTeamListError(false);
+    setSelectedId((current) => {
+      const preferred = teamSelectionRef.current.routeTeamId || teamSelectionRef.current.searchTeamId;
+      if (preferred && nextTeams.some((team) => team.id === preferred)) return preferred;
+      return current && nextTeams.some((team) => team.id === current) ? current : nextTeams[0]?.id || null;
+    });
+  }, [activeCompanyId, teamsQuery.data]);
 
   useEffect(() => {
     teamsLoadVersion.current += 1;
@@ -289,6 +309,7 @@ export default function Teams() {
       toast({ title: success });
       setDialog(null);
       setMemberSearch("");
+      await queryClient.invalidateQueries({ queryKey: queryKeys.teamList(activeCompanyId) });
       await loadTeams();
       await workspaceQuery.refetch();
       await teamTasksQuery.refetch();
@@ -305,6 +326,7 @@ export default function Teams() {
       setTeamActionLoading(true);
       await api.deleteTeam(selectedTeam.id);
       setTeams((current) => current.filter((item) => item.id !== selectedTeam.id));
+      await queryClient.invalidateQueries({ queryKey: queryKeys.teamList(activeCompanyId) });
       setDeleteTeamOpen(false);
       setSelectedId(null);
       navigate("/teams");

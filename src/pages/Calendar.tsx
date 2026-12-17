@@ -37,6 +37,8 @@ import CreateTaskDialog from "../components/CreateTaskDialog";
 import calendarService from "../services/calendarService";
 import { api } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
+import { fetchProjects, fetchTeams, WORKSPACE_LIST_STALE_TIME } from "../hooks/useCoreQueries";
+import { queryKeys } from "../lib/queryKeys";
 import { isTaskOverdue, matchesCalendarSearch, resolveCalendarTaskPath, toCalendarEvents } from "../lib/calendarStatus";
 import type { CalendarFilters as SharedCalendarFilters } from "../types/calendar";
 import type { CalendarEvent } from "../types/calendar";
@@ -148,21 +150,34 @@ export default function CalendarPage() {
     // Project / team options for the workspace(s) being shown.  IDs are never assumed to belong to the active
     // workspace: each workspace is queried explicitly, and names are qualified when several are mixed.
     const optionTargets = filters.workspaceId ? workspaces.filter((w) => w.id === filters.workspaceId) : workspaces;
+    const optionWorkspaceIds = optionTargets.length
+        ? optionTargets.map((workspace) => workspace.id)
+        : [activeCompanyId ?? "none"];
     const { data: filterOptions } = useQuery({
-        queryKey: ["calendar-filter-options", optionTargets.map((w) => w.id).join(",")],
+        queryKey: ["calendar-filter-options", optionWorkspaceIds.join(",")],
         queryFn: async () => {
             const targets: { id?: string; name: string }[] = optionTargets.length ? optionTargets : [{ id: undefined, name: "" }];
             const qualify = targets.length > 1;
             const label = (name: string, ws: string) => (qualify && ws ? `${name} · ${ws}` : name);
             const perWorkspace = await Promise.all(targets.map(async (w) => {
-                const [projectRes, teamRes]: any[] = await Promise.all([
-                    api.getProjects(w.id ? { workspaceId: w.id } : undefined).catch(() => null),
-                    api.listTeams(w.id).catch(() => null),
+                const workspaceId = w.id || activeCompanyId;
+                const [projectList, teamList] = await Promise.all([
+                    queryClient.fetchQuery({
+                        queryKey: queryKeys.projects(workspaceId),
+                        queryFn: () => fetchProjects([], workspaceId),
+                        staleTime: WORKSPACE_LIST_STALE_TIME,
+                        retry: false,
+                    }).catch(() => []),
+                    queryClient.fetchQuery({
+                        queryKey: queryKeys.teamList(workspaceId),
+                        queryFn: () => fetchTeams(workspaceId),
+                        staleTime: WORKSPACE_LIST_STALE_TIME,
+                        retry: false,
+                    }).catch(() => []),
                 ]);
-                const list = projectRes?.data?.projects ?? projectRes?.data?.items ?? (Array.isArray(projectRes?.data) ? projectRes.data : []);
                 return {
-                    projects: (list as any[]).map((p) => ({ id: p.id, name: label(p.name, w.name) })),
-                    teams: ((teamRes?.data?.teams ?? []) as any[]).map((t) => ({ id: t.id, name: label(t.name, w.name) })),
+                    projects: projectList.map((project) => ({ id: project.id, name: label(project.name, w.name) })),
+                    teams: teamList.map((team) => ({ id: team.id, name: label(team.name, w.name) })),
                 };
             }));
             return { projects: perWorkspace.flatMap((r) => r.projects), teams: perWorkspace.flatMap((r) => r.teams) };

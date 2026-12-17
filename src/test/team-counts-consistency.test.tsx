@@ -185,7 +185,7 @@ describe("realtime cache sync for membership events", () => {
     render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>);
     await act(async () => { (websocketService as any).handleMessage({ type: "workspace_membership_changed", companyId: "w1" }); });
     const roots = spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0]);
-    expect(roots).toEqual(expect.arrayContaining(["dashboard", "team", "workspaceJoinRequests"]));
+    expect(roots).toEqual(expect.arrayContaining(["dashboard", "team", "workspaceJoinRequests", "projects", "calendar-filter-options", "team-lists", "template-members"]));
     spy.mockClear();
     await act(async () => { (websocketService as any).handleMessage({ type: "workspace_join_request_changed", companyId: "w1", status: "approved" }); });
     expect(spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0])).toContain("dashboard");
