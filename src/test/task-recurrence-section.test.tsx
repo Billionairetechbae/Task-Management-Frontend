@@ -1,11 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   get: vi.fn(), preview: vi.fn(), create: vi.fn(), update: vi.fn(), pause: vi.fn(), resume: vi.fn(), stop: vi.fn(), useDetails: vi.fn(),
-  toast: vi.fn(), handlers: {} as Record<string, () => void>,
+  toast: vi.fn(), handlers: {} as Record<string, (message?: { task?: { id?: string; recurrenceId?: string }; taskId?: string }) => void>,
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -44,6 +44,23 @@ beforeEach(() => {
 });
 
 describe("TaskRecurrenceSection", () => {
+  it("refreshes for updates in the same recurrence series but not unrelated tasks", async () => {
+    h.get.mockResolvedValue(series());
+    renderSection();
+    await waitFor(() => expect(h.get).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.handlers.task_updated?.({ task: { id: "unrelated" } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(h.get).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      h.handlers.task_updated?.({ task: { id: "another-occurrence", recurrenceId: "r1" } });
+    });
+    await waitFor(() => expect(h.get).toHaveBeenCalledTimes(2));
+  });
+
   it("a non-recurring task offers 'Make recurring' to managers and renders nothing for everyone else", async () => {
     h.get.mockResolvedValue(none(true));
     const { unmount } = renderSection();
@@ -223,7 +240,7 @@ describe("TaskRecurrenceSection", () => {
     h.get.mockResolvedValue(series({ status: "paused", pausedReason: "PROJECT_UNAVAILABLE" }));
     renderSection();
     expect(await screen.findByTestId("recurrence-status")).toHaveTextContent("Active");
-    h.handlers.task_updated();
+    h.handlers.task_updated({ task: { id: "t1" } });
     expect(await screen.findByTestId("recurrence-paused-notice")).toHaveTextContent("project is no longer available");
     expect(h.get).toHaveBeenCalledTimes(2);
   });

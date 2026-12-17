@@ -120,10 +120,18 @@ export default function TaskDependencySection({ taskId }: Props) {
 
   // Realtime: a predecessor/dependent changing status, or another user editing links, arrives as the existing task_updated.
   useEffect(() => {
-    const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+    const refresh = (message?: { task?: { id?: string }; taskId?: string }) => {
+      const updatedTaskId = String(message?.task?.id || message?.taskId || "");
+      if (!updatedTaskId) return;
+      const relatedTasks = [...(graph?.dependsOn ?? []), ...(graph?.blocking ?? [])];
+      const isRelated = updatedTaskId === taskId || relatedTasks.some((item) =>
+        String(item.task?.id || item.taskId) === updatedTaskId
+      );
+      if (isRelated) void queryClient.invalidateQueries({ queryKey: key });
+    };
     on("task_updated", refresh);
     return () => off("task_updated", refresh);
-  }, [on, off, queryClient, key]);
+  }, [on, off, queryClient, key, taskId, graph]);
 
   const apply = (next: TaskDependencyGraph) => {
     queryClient.setQueryData(key, next);

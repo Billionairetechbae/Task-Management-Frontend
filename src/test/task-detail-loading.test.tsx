@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { classifyTaskLoadError } from "@/lib/taskLoadError";
+import type { Task } from "@/lib/api";
 
 const apiMock = vi.hoisted(() => ({
   getTaskById: vi.fn(), updateTask: vi.fn(), getCompanyTeam: vi.fn(), listTeams: vi.fn(), getTeamWorkspace: vi.fn(), getTasks: vi.fn(), getTaskSubtasks: vi.fn(), listCustomFields: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("@/components/CompanyBadge", () => ({ default: () => null }));
 
 import TaskEditDrawer from "@/components/dashboard/TaskEditDrawer";
 
-const realTask = (o: Record<string, unknown> = {}) => ({ id: "t1", title: "Quarterly report", description: "Compile KPIs", status: "in_progress", priority: "high", category: "Finance", teamId: "team-1", companyId: "w1", assignees: [], attachments: [], estimatedHours: 3, actualHours: 1, ...o });
+const realTask = (o: Partial<Task> = {}): Task => ({ id: "t1", title: "Quarterly report", description: "Compile KPIs", status: "in_progress", priority: "high", category: "Finance", teamId: "team-1", assignees: [], attachments: [], estimatedHours: 3, actualHours: 1, ...o });
 const loaded = (t = realTask(), access = { canView: true, canEdit: true, readOnly: false }) => ({ status: "success", data: { task: t, access } });
 const err = (status: number, code?: string) => new FakeApiError("x", status, code ? { code } : undefined);
 const mount = (props: Partial<React.ComponentProps<typeof TaskEditDrawer>> = {}) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TaskEditDrawer open onOpenChange={() => {}} taskId="t1" onTaskUpdated={vi.fn()} onTaskDeleted={vi.fn()} {...props} /></MemoryRouter></QueryClientProvider>);
@@ -47,6 +48,18 @@ describe("classifyTaskLoadError", () => {
 });
 
 describe("Edit drawer (All Tasks)", () => {
+  it("uses the authorized task already loaded by Task Details in inline mode", async () => {
+    const preloadedTask = realTask();
+    mount({
+      inline: true,
+      initialTask: preloadedTask,
+      initialAccess: { canEdit: true, readOnly: false },
+    });
+
+    expect(await screen.findByDisplayValue("Quarterly report")).toBeInTheDocument();
+    expect(apiMock.getTaskById).not.toHaveBeenCalled();
+  });
+
   it("hydrates every editable field from the authorized task", async () => {
     apiMock.getTaskById.mockResolvedValue(loaded()); mount();
     expect(await screen.findByDisplayValue("Quarterly report")).toBeInTheDocument();

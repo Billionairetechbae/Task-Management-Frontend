@@ -49,8 +49,12 @@ export const useRealtimeCacheSync = (isConnected: boolean) => {
 
     const onTaskUpdated = (message: any) => {
       const task = message?.task || message?.data?.task;
-      patchTask(task?.id || message?.taskId, task || {});
-      invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "calendar-events", "board-tasks", "task-custom-fields"]);
+      const taskId = task?.id || message?.taskId;
+      patchTask(taskId, task || {});
+      invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "calendar-events", "board-tasks"]);
+      if (taskId) {
+        queryClient.invalidateQueries({ queryKey: ["task-custom-fields", "task", String(taskId)] });
+      }
     };
 
     const onTaskCreatedOrDeleted = () => invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "projects", "calendar-events"]);

@@ -26,10 +26,10 @@ class E extends Error { statusCode: number; body: unknown; name = "ApiError"; co
 const leadMember = { id: "lead-m", userId: "user-lead", companyId: "workspace-1", role: "member", status: "active", user: { id: "user-lead", firstName: "Lia", lastName: "Lead", email: "l@x.test" } };
 const team = { id: "team-1", companyId: "workspace-1", name: "Marketing", description: "", leadMemberId: "lead-m", createdBy: "user-owner", createdAt: "", updatedAt: "", leadMember, memberLinks: [{ id: "l1", companyMemberId: "lead-m", teamId: "team-1", companyMember: leadMember }] };
 const detail = (o: Record<string, unknown> = {}) => ({ status: "success", data: { task: { id: "t1", title: "Launch deck", description: "Slides", status: "completed", priority: "high", teamId: "team-1", companyId: "workspace-1", subtasks: [], comments: [], activities: [], assignees: [], ...o }, access: { canView: true, canEdit: true, readOnly: false } } });
-const open = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/teams/team-1/tasks/t1"]}><Teams /></MemoryRouter></QueryClientProvider>);
+const open = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/teams/team-1/tasks/t1"]}><Teams /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
-  vi.clearAllMocks(); permissions.manage = true;
+  vi.clearAllMocks(); permissions.manage = true; authMock.activeCompanyId = "workspace-1";
   apiMock.listTeams.mockResolvedValue({ data: { teams: [team] } }); apiMock.getCompanyTeam.mockResolvedValue({ data: { members: [] } });
   apiMock.getTeamWorkspace.mockResolvedValue({ data: { team, messages: [], workload: [], activity: [], activeAssignments: [], tasks: [], taskCounts: {} } }); apiMock.getTasks.mockResolvedValue({ data: { tasks: [] } });
 });
@@ -40,6 +40,24 @@ describe("Team task deep link /teams/:teamId/tasks/:taskId", () => {
     apiMock.getTaskById.mockResolvedValue(detail()); open();
     expect((await screen.findAllByText("Launch deck")).length).toBeGreaterThan(0); expect(apiMock.getTaskById).toHaveBeenCalledWith("t1");
     expect(screen.queryByText(/not available/i)).not.toBeInTheDocument();
+  });
+
+  it("reuses a fresh task-detail cache entry shared with the Workbench", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["task-details", "t1", "workspace-1"], detail().data);
+    open(client);
+    expect((await screen.findAllByText("Launch deck")).length).toBeGreaterThan(0);
+    expect(apiMock.getTaskById).not.toHaveBeenCalled();
+  });
+
+  it("does not reuse a task-detail cache entry from another workspace", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["task-details", "t1", "workspace-1"], detail());
+    authMock.activeCompanyId = "workspace-2";
+    apiMock.getTaskById.mockResolvedValue(detail({ companyId: "workspace-2" }));
+    open(client);
+    expect((await screen.findAllByText("Launch deck")).length).toBeGreaterThan(0);
+    expect(apiMock.getTaskById).toHaveBeenCalledTimes(1);
   });
 
   it("a server failure is explained as such (with Try again that re-requests), not as 'task not available'", async () => {

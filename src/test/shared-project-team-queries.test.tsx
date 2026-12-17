@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -120,5 +120,41 @@ describe("shared workspace list queries", () => {
       handlers.get("workspace_membership_changed")?.({ type: "workspace_membership_changed", companyId: "workspace-1" });
     });
     await waitFor(() => expect(state.listTeams).toHaveBeenCalledTimes(2));
+  });
+
+  it("invalidates only the updated task's custom fields", async () => {
+    const client = createClient();
+    const handlers = new Map<string, WebSocketHandler>();
+    vi.spyOn(websocketService, "on").mockImplementation((event, handler) => {
+      handlers.set(event, handler);
+    });
+    vi.spyOn(websocketService, "off").mockImplementation(() => {});
+    const taskOneFields = vi.fn().mockResolvedValue({ values: [] });
+    const taskTwoFields = vi.fn().mockResolvedValue({ values: [] });
+
+    renderHook(() => {
+      useRealtimeCacheSync(true);
+      const taskOne = useQuery({
+        queryKey: ["task-custom-fields", "task", "task-1"],
+        queryFn: taskOneFields,
+      });
+      const taskTwo = useQuery({
+        queryKey: ["task-custom-fields", "task", "task-2"],
+        queryFn: taskTwoFields,
+      });
+      return { taskOne, taskTwo };
+    }, { wrapper: wrapperFor(client) });
+
+    await waitFor(() => {
+      expect(taskOneFields).toHaveBeenCalledTimes(1);
+      expect(taskTwoFields).toHaveBeenCalledTimes(1);
+    });
+
+    await act(async () => {
+      handlers.get("task_updated")?.({ type: "task_updated", task: { id: "task-1" } });
+    });
+
+    await waitFor(() => expect(taskOneFields).toHaveBeenCalledTimes(2));
+    expect(taskTwoFields).toHaveBeenCalledTimes(1);
   });
 });

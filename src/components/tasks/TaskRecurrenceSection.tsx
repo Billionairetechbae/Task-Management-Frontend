@@ -204,10 +204,16 @@ export default function TaskRecurrenceSection({ taskId, taskDeadline }: Props) {
   const { data, isLoading, isError } = useQuery({ queryKey: key, queryFn: async () => (await api.getTaskRecurrence(taskId)).data, staleTime: 0 });
 
   useEffect(() => {
-    const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+    const refresh = (message?: { task?: { id?: string; recurrenceId?: string }; taskId?: string }) => {
+      const updatedTaskId = String(message?.task?.id || message?.taskId || "");
+      const recurrenceId = String(data?.recurrence?.id || "");
+      const isRelated = updatedTaskId === taskId
+        || (!!recurrenceId && String(message?.task?.recurrenceId || "") === recurrenceId);
+      if (isRelated) void queryClient.invalidateQueries({ queryKey: key });
+    };
     on("task_updated", refresh);
     return () => off("task_updated", refresh);
-  }, [on, off, queryClient, key]);
+  }, [on, off, queryClient, key, taskId, data?.recurrence?.id]);
 
   const apply = (next: TaskRecurrenceResponse) => {
     queryClient.setQueryData(key, next);
