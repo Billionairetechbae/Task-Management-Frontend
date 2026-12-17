@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   add: vi.fn(),
   remove: vi.fn(),
   toast: vi.fn(),
-  handlers: {} as Record<string, () => void>,
+  handlers: {} as Record<string, (message?: { task?: { id?: string }; taskId?: string }) => void>,
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -59,6 +59,23 @@ beforeEach(() => {
 });
 
 describe("TaskDependencySection", () => {
+  it("refreshes for linked-task updates but not unrelated task updates", async () => {
+    respond(graph({ dependsOn: [item("predecessor", "Write spec", "in_progress")] }));
+    renderSection();
+    await waitFor(() => expect(h.getDeps).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.handlers.task_updated?.({ task: { id: "unrelated" } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(h.getDeps).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      h.handlers.task_updated?.({ task: { id: "predecessor" } });
+    });
+    await waitFor(() => expect(h.getDeps).toHaveBeenCalledTimes(2));
+  });
+
   it("shows both relationship lists with status, due date and assignees, and the blocked banner", async () => {
     respond(graph({
       dependsOn: [item("p1", "Write spec", "in_progress"), item("p2", "Get sign-off", "completed")],
@@ -165,7 +182,7 @@ describe("TaskDependencySection", () => {
     h.getDeps.mockResolvedValue({ status: "success", data: graph({ dependsOn: [item("p1", "Write spec", "completed")], dependsOnCount: 1 }) });
     renderSection();
     expect(await screen.findByTestId("dependency-banner-blocked")).toBeInTheDocument();
-    h.handlers.task_updated();
+    h.handlers.task_updated({ task: { id: "t1" } });
     expect(await screen.findByTestId("dependency-banner-unblocked")).toBeInTheDocument();
     expect(h.getDeps).toHaveBeenCalledTimes(2);
   });

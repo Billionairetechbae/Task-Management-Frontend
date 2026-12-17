@@ -180,21 +180,21 @@ export default function Teams() {
     retry: false,
   });
   const taskQuery = useQuery({
-    queryKey: ["teams", "task", routeTeamId, taskId, activeCompanyId],
-    queryFn: () => api.getTaskById(taskId!),
+    queryKey: ["task-details", taskId, activeCompanyId],
+    queryFn: async () => (await api.getTaskById(taskId!)).data,
     enabled: !!routeTeamId && !!taskId,
     retry: false,
     staleTime: 30_000,
   });
   const subtaskQuery = useQuery({
-    queryKey: ["teams", "subtask", subtaskId, activeCompanyId],
-    queryFn: () => api.getTaskById(subtaskId!),
+    queryKey: ["task-details", subtaskId, activeCompanyId],
+    queryFn: async () => (await api.getTaskById(subtaskId!)).data,
     enabled: !!subtaskId,
     retry: false,
   });
-  const task = taskQuery.data?.data?.task;
-  const taskAccess = taskQuery.data?.data?.access;
-  const subtask = subtaskQuery.data?.data?.task;
+  const task = taskQuery.data?.task;
+  const taskAccess = taskQuery.data?.access;
+  const subtask = subtaskQuery.data?.task;
   const [activeTab, setActiveTab] = useState<TeamTab>("overview");
   const openTask = !!routeTeamId && !!taskId;
 

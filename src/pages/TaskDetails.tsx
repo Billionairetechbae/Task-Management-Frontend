@@ -2568,6 +2568,8 @@ const TaskDetails = () => {
       <TaskEditDrawer
         inline
         taskId={task?.id}
+        initialTask={task}
+        initialAccess={currentTaskAccess}
         onTaskUpdated={(updated) => setTask(updated)}
         onTaskDeleted={() => navigate("/tasks/all")}
       />
