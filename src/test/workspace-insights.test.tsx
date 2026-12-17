@@ -10,7 +10,7 @@ const apiMock = vi.hoisted(() => ({
   getWorkspaceInsightsHistory: vi.fn(),
   getWorkspaceDeliveryInsights: vi.fn(),
 }));
-const authMock = vi.hoisted(() => ({ activeCompanyId: "workspace-a" }));
+const authMock = vi.hoisted(() => ({ activeCompanyId: "workspace-a", user: { id: "user-a" } }));
 
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => authMock }));
