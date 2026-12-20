@@ -25,6 +25,9 @@ export const queryKeys = {
     ["projects", companyId ?? "none", "detail", projectId] as const,
   projectTasks: (companyId: WorkspaceScope, projectId: string) =>
     ["projects", companyId ?? "none", "tasks", projectId] as const,
+  teamLists: () => ["team-lists"] as const,
+  teamList: (companyId: WorkspaceScope) =>
+    ["team-lists", companyId ?? "none"] as const,
   team: (companyId: WorkspaceScope) => ["team", companyId ?? "none"] as const,
   pendingVerifications: (companyId: WorkspaceScope) =>
     ["team", companyId ?? "none", "pending-verifications"] as const,

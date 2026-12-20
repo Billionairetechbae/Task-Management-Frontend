@@ -10,6 +10,7 @@ import { resolveTaskPath } from "@/lib/taskExecutionRoutes";
 import { getStatusStyle, isTaskOverdue, TASK_STATUSES } from "@/lib/calendarStatus";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWebSocket } from "@/contexts/WebSocketContext";
+import { useProjectsQuery, useTeamsQuery } from "@/hooks/useCoreQueries";
 import BlockedBadge from "@/components/tasks/BlockedBadge";
 import RepeatBadge from "@/components/tasks/RepeatBadge";
 import { dependencyWarningMessage } from "@/lib/taskDependencies";
@@ -141,19 +142,15 @@ export default function Board({ embeddedTasks, onEmbeddedTaskUpdated, hideEmbedd
   const queryLoading = boardPending;
   const queryError = boardIsError;
 
-  const { data: projectResult } = useQuery({
-    queryKey: ["board-projects", activeCompanyId],
-    enabled: Boolean(activeCompanyId) && !embedded,
-    queryFn: () => api.getProjects(),
-    staleTime: 60_000,
-  });
-
-  const { data: teamResult } = useQuery({
-    queryKey: ["board-teams", activeCompanyId],
-    enabled: Boolean(activeCompanyId) && !embedded,
-    queryFn: () => api.listTeams(),
-    staleTime: 60_000,
-  });
+  const { data: projects = [] } = useProjectsQuery(
+    [],
+    activeCompanyId,
+    Boolean(activeCompanyId) && !embedded
+  );
+  const { data: teams = [] } = useTeamsQuery(
+    activeCompanyId,
+    Boolean(activeCompanyId) && !embedded
+  );
 
   const [embeddedState, setEmbeddedState] = useState<Task[]>(embeddedTasks || []);
 
@@ -171,9 +168,6 @@ export default function Board({ embeddedTasks, onEmbeddedTaskUpdated, hideEmbedd
   const tasks = (embedded ? embeddedState : result || []).filter(boardFilter);
   const isLoading = embedded ? false : queryLoading;
   const isError = embedded ? false : queryError;
-  const projects = (projectResult as any)?.data?.projects || (projectResult as any)?.data?.items || [];
-  const teams = (teamResult as any)?.data?.teams || [];
-
   useEffect(() => {
     const refresh = () => queryClient.invalidateQueries({ queryKey: [BOARD_KEY] });
     ws.on("task_updated", refresh);

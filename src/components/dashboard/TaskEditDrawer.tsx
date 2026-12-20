@@ -60,6 +60,8 @@ interface TaskEditDrawerProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   taskId: string | null;
+  initialTask?: Task;
+  initialAccess?: { readOnly?: boolean; canEdit?: boolean } | null;
   initialTab?: string;
   onTaskUpdated: (task: Task) => void;
   onTaskDeleted: (taskId: string) => void;
@@ -77,6 +79,8 @@ export default function TaskEditDrawer({
   open = false,
   onOpenChange,
   taskId,
+  initialTask,
+  initialAccess,
   initialTab = "details",
   onTaskUpdated,
   onTaskDeleted,
@@ -173,7 +177,9 @@ export default function TaskEditDrawer({
       setLoadError(null);
       setCustomFields({});
 
-      const res = await api.getTaskById(taskId);
+      const res = inline && initialTask?.id === taskId
+        ? { data: { task: initialTask, access: initialAccess } }
+        : await api.getTaskById(taskId);
       const t = res.data.task;
       const access = res.data.access;
 

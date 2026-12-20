@@ -117,6 +117,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWorkspaceSettings } from "@/hooks/useWorkspaceSettings";
+import { useProjectsQuery } from "@/hooks/useCoreQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import { captureProjectDetailInconsistency } from "@/lib/sentry";
 import BlockedBadge from "@/components/tasks/BlockedBadge";
@@ -142,6 +143,8 @@ export default function ProjectDetails() {
   const { toast } = useToast();
   const { workspaceRole, activeCompanyId, setActiveCompanyId, user: authUser } = useAuth();
   const { canPerformRoleOperation } = useWorkspaceSettings();
+  const projectsQuery = useProjectsQuery([], workspaceFromRoute || activeCompanyId);
+  const projects = projectsQuery.data || [];
 
   const [isDesktopLayout, setIsDesktopLayout] = useState<boolean>(
     typeof window !== "undefined" ? viewportAtLeastRem(64) : true
@@ -158,7 +161,6 @@ export default function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<"not_found" | "forbidden" | "network" | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [invites, setInvites] = useState<ProjectInvite[]>([]);
   const [checklists, setChecklists] = useState<ProjectChecklist[]>([]);
@@ -243,20 +245,6 @@ export default function ProjectDetails() {
   useEffect(() => {
     if (id) localStorage.setItem("lastProjectId", id);
   }, [id]);
-
-  const loadProjects = async () => {
-    try {
-      const res = await api.getProjects();
-      const arr =
-        (res as any)?.data?.projects ||
-        (res as any)?.projects ||
-        (res as any)?.data ||
-        [];
-      setProjects(Array.isArray(arr) ? arr : []);
-    } catch {
-      // ignore
-    }
-  };
 
   const loadProject = async () => {
     if (!id) return;
@@ -404,10 +392,6 @@ export default function ProjectDetails() {
     setTaskEditDrawerOpen(false);
     void loadProjectActivity();
   };
-
-  useEffect(() => {
-    loadProjects();
-  }, []);
 
   useEffect(() => {
     if (workspaceFromRoute && workspaceFromRoute !== activeCompanyId) setActiveCompanyId(workspaceFromRoute);

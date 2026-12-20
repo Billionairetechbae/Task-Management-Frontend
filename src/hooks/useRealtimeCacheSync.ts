@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { websocketService } from "@/lib/websocket";
+import { queryKeys } from "@/lib/queryKeys";
 
 /**
  * Bridges realtime WebSocket events into the React Query cache so open pages
@@ -48,8 +49,12 @@ export const useRealtimeCacheSync = (isConnected: boolean) => {
 
     const onTaskUpdated = (message: any) => {
       const task = message?.task || message?.data?.task;
-      patchTask(task?.id || message?.taskId, task || {});
-      invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "calendar-events", "board-tasks", "task-custom-fields"]);
+      const taskId = task?.id || message?.taskId;
+      patchTask(taskId, task || {});
+      invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "calendar-events", "board-tasks"]);
+      if (taskId) {
+        queryClient.invalidateQueries({ queryKey: ["task-custom-fields", "task", String(taskId)] });
+      }
     };
 
     const onTaskCreatedOrDeleted = () => invalidate(["tasks", "dashboard", "all-tasks-cross-workspace", "projects", "calendar-events"]);
@@ -63,7 +68,11 @@ export const useRealtimeCacheSync = (isConnected: boolean) => {
 
     const onProjectEvent = () => invalidate(["projects", "dashboard"]);
     // Membership changed (join approval, invitation accepted, removal/restore, role change, account (de)activation).
-    const onMembershipChanged = () => invalidate(["dashboard", "team", "workspaceJoinRequests"]);
+    const onMembershipChanged = () => {
+      invalidate(["dashboard", "team", "workspaceJoinRequests", "projects", "calendar-filter-options"]);
+      queryClient.invalidateQueries({ queryKey: queryKeys.teamLists() });
+      queryClient.invalidateQueries({ queryKey: ["template-members"] });
+    };
     const onNotification = () => invalidate(["notifications"]);
 
     const listeners: Array<[string, (m: any) => void]> = [

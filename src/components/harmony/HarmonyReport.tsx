@@ -270,7 +270,7 @@ const HarmonyReport = ({ profile, onRetake }: HarmonyReportProps) => {
             <Button
               variant="secondary"
               onClick={onRetake}
-              className="bg-white text-foreground hover:bg-white/90 shadow-md hover-scale shrink-0"
+              className="bg-white text-gray-900 hover:bg-gray-100 shadow-md hover-scale shrink-0"
             >
               <RefreshCw className="mr-2 h-4 w-4" />
               Retake Assessment

@@ -91,9 +91,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       setUnreadCount(0);
       return;
     }
-    loadNotifications();
     refreshUnreadCount();
-  }, [user, loadNotifications, refreshUnreadCount]);
+  }, [user, refreshUnreadCount]);
 
   useEffect(() => {
     type IncomingNotificationMessage = {
