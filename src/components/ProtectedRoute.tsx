@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
-  const { user, workspaceRole, loading, suspendedWorkspace } = useAuth();
+  const { user, workspaceRole, loading, suspendedWorkspace, workspaces } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -38,6 +38,9 @@ export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) 
   if (suspendedWorkspace) return <WorkspaceSuspended />;
 
   if (allowedRoles && workspaceRole === null) {
+    if (Array.isArray(workspaces) && workspaces.length === 0 && location.pathname !== "/onboarding/workspace") {
+      return <Navigate to="/onboarding/workspace" replace />;
+    }
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <p className="text-muted-foreground">Loading workspace permissions...</p>

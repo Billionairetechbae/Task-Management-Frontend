@@ -223,7 +223,7 @@ const App = () => {
         <Route
           path="/onboarding/workspace"
           element={
-            <ProtectedRoute allowedRoles={["executive", "manager", "team_member"]}>
+            <ProtectedRoute>
               <WorkspaceOnboarding />
             </ProtectedRoute>
           }

@@ -97,6 +97,31 @@ describe("safe protected-route return paths", () => {
     expect(screen.getByText("Loading workspace permissions...")).toBeInTheDocument();
   });
 
+  it("sends a zero-workspace user to workspace setup instead of permissions loading", () => {
+    authState = { ...authenticated(), workspaces: [], activeCompanyId: null, workspaceRole: null, suspendedWorkspace: null };
+    render(
+      <MemoryRouter initialEntries={["/task-details/11111111-1111-4111-8111-111111111111"]}>
+        <Routes>
+          <Route path="/onboarding/workspace" element={<div>Workspace setup destination</div>} />
+          <Route path="/task-details/:id" element={<ProtectedRoute allowedRoles={["team_member"]}><div>Task destination</div></ProtectedRoute>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Workspace setup destination")).toBeInTheDocument();
+  });
+
+  it("allows workspace setup for a user with no workspace", () => {
+    authState = { ...authenticated(), workspaces: [], activeCompanyId: null, workspaceRole: null, suspendedWorkspace: null };
+    render(
+      <MemoryRouter initialEntries={["/onboarding/workspace"]}>
+        <Routes>
+          <Route path="/onboarding/workspace" element={<ProtectedRoute><div>Workspace setup destination</div></ProtectedRoute>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Workspace setup destination")).toBeInTheDocument();
+  });
+
   it("lets an authenticated user open a protected deep link directly", () => {
     authState = authenticated();
     protectedRender("/task-details/11111111-1111-4111-8111-111111111111");
