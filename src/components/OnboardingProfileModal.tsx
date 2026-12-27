@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -109,6 +109,10 @@ export default function OnboardingProfileModal({
   return (
     <Dialog open={isOpen && myTurn} onOpenChange={handleClose}>
       <DialogContent className="p-0 overflow-hidden sm:max-w-[560px] border-border/70">
+        <DialogHeader className="sr-only">
+          <DialogTitle>{STEPS[step].title}</DialogTitle>
+          <DialogDescription>{STEPS[step].hint}</DialogDescription>
+        </DialogHeader>
         {/* Header */}
         <div className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-primary/5 to-transparent px-6 pt-6 pb-5">
           <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-primary/20 blur-3xl animate-pulse" />
