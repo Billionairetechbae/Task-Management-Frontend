@@ -38,6 +38,7 @@ export default function NotificationsDropdown() {
 
   const handleNotificationClick = async (n: typeof notifications[number]) => {
     setOpen(false);
+    if (n.type === "appreciation_milestone") return;
     if (!n.isRead) {
       try { await markRead(n.id); } catch (_) { /* noop */ }
     }

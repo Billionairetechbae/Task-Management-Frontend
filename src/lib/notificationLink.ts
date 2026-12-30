@@ -9,6 +9,8 @@ import { teamSubtaskPath, teamTaskPath, taskWorkbenchPath } from "@/lib/taskExec
 export function getNotificationLink(n: Notification): string {
   const d: any = n?.data || {};
 
+  if (n?.type === "appreciation_milestone") return "/notifications";
+
   if (d.action === "review_task" && d.taskId) return `${taskWorkbenchPath(encodeURIComponent(d.taskId))}#task-review`;
   if (d.action === "project_folder_review" && d.projectId && d.folderId) {
     const params = new URLSearchParams();

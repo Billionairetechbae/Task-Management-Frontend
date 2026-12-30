@@ -21,6 +21,7 @@ export default function NotificationsPage() {
   const list = showUnreadOnly ? notifications.filter((n) => !n.isRead) : notifications;
 
   const handleClick = async (n: typeof notifications[number]) => {
+    if (n.type === "appreciation_milestone") return;
     if (!n.isRead) {
       try { await markRead(n.id); } catch (_) { /* noop */ }
     }
